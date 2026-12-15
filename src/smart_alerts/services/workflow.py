@@ -137,7 +137,8 @@ class AlertWorkflow:
             ai = outcome.ai
             body = (
                 f"Unusual reading (AI) on {reading.stream}: {reading.value:g}. "
-                f"Confidence {ai.confidence:.0%}. Reasons: {'; '.join(ai.reasons)}. "
+                f"Score {ai.score:.2f} (cut-off {ai.cutoff:.2f}), confidence {ai.confidence:.0%}. "
+                f"Reasons: {'; '.join(ai.reasons)}. "
                 f"Model {ai.model_version}. Review: /review/{outcome.result_id}"
             )
         subject = f"[{label}] {note.id} notification for data stream: {reading.stream}"

@@ -33,7 +33,9 @@ def test_tc15_complete_operation_through_ui(client_for):
     assert check["label"] == "AI" and check["flag"] == "unusual"
     page = client.get(f"/data_stream/{STREAM}?uid={MANAGER}").get_data(as_text=True)
     assert 'class="badge ai"' in page and "unusual" in page and "sigma" in page
-    assert wf.repo.outbox()[0]["label"] == "AI"
+    mail = wf.repo.outbox()[0]
+    assert mail["label"] == "AI"
+    assert all(word in mail["body"] for word in ("Score", "cut-off", "confidence", "Reasons"))
 
 
 def test_tc35_ai_and_rule_results_labelled(client_for):
