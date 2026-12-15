@@ -9,7 +9,7 @@ from smart_alerts.rules.validation import (
     check_private_key,
     validate_payload,
 )
-from tests.conftest import NOW, STREAM, post
+from tests.conftest import NOW, SENSOR_KEY, STREAM, post
 
 SPEC = StreamSpec(STREAM, -40.0, 70.0)
 
@@ -28,7 +28,7 @@ def test_tc02_missing_required_field_rejected_ai_not_called(make_workflow):
 
     mock = MockScorer()
     wf = make_workflow(scorer=mock)
-    res = wf.post_reading(STREAM, {"humidity": 50, "timestamp": NOW}, "sensor-key-abc123")
+    res = wf.post_reading(STREAM, {"humidity": 50, "timestamp": NOW}, SENSOR_KEY)
     assert res.status_code == 400
     assert STREAM in res.body["error"] and res.body["field"] == STREAM
     assert mock.calls == []

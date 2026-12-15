@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import secrets
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -21,8 +22,8 @@ DAY = 86_400
 START = 1_767_225_600  # 2026-01-01 00:00 UTC
 NOW = START + 11 * DAY
 STREAM = "greenhouse_temp"
-SENSOR_KEY = "sensor-key-abc123"
-API_KEY = "test-api-key-9f8e7d"
+SENSOR_KEY = "test-" + secrets.token_hex(8)  # generated per run, never a literal
+API_KEY = "test-" + secrets.token_hex(12)
 MANAGER, WORKER, VIEWER = 1, 2, 3
 
 

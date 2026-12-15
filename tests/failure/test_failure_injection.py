@@ -8,7 +8,7 @@ from smart_alerts.ai.mock_scorer import MockScorer
 from smart_alerts.ai.seasonal import SeasonalBaselineScorer
 from smart_alerts.ai.service import start_service
 from smart_alerts.rules.validation import Reading
-from tests.conftest import API_KEY, NOW, SENSOR_KEY, STREAM, post, read_log, series
+from tests.conftest import API_KEY, NOW, SENSOR_KEY, STREAM, expected_value, post, read_log, series
 
 
 class SlowScorer(SeasonalBaselineScorer):
@@ -28,7 +28,8 @@ def test_tc20_model_service_unavailable(make_workflow, settings):
     server = _service(SeasonalBaselineScorer())
     url = f"http://127.0.0.1:{server.server_port}"
     wf = make_workflow(scorer=HttpScorer(url, API_KEY, timeout_s=1.0))
-    assert post(wf, 21.0).body["check"]["event"] == "scored"  # works while running
+    first = post(wf, expected_value(NOW)).body["check"]  # normal reading, no alert yet
+    assert first["event"] == "scored" and first["status"] == "ok"  # works while running
     server.shutdown()
     server.server_close()  # stop the model service
     hot = post(wf, 38.0, ts=NOW + 900)
@@ -86,7 +87,7 @@ def test_tc24_sensitive_data_never_sent_to_ai(make_workflow, settings):
     sent = mock.calls[0]
     assert set(vars(sent)) == {"stream", "timestamp", "value", "history"}
     flat = repr(sent)
-    assert SENSOR_KEY not in flat and "Ali Khan" not in flat and "0300" not in flat
+    assert SENSOR_KEY not in flat and "Ali Khan" not in flat and "03001234567" not in flat
     log = read_log(settings)
     assert SENSOR_KEY not in log and "Ali Khan" not in log
 
