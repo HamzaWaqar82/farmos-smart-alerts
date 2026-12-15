@@ -13,7 +13,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from smart_alerts.ai.interface import NotEnoughData, Scorer, ScoreRequest
+from smart_alerts.ai.interface import NotEnoughDataError, Scorer, ScoreRequest
 from smart_alerts.ai.seasonal import SeasonalBaselineScorer
 
 
@@ -54,7 +54,7 @@ def make_handler(scorer: Scorer, api_key: str) -> type[BaseHTTPRequestHandler]:
                 return
             try:
                 result = scorer.score(request)
-            except NotEnoughData as exc:
+            except NotEnoughDataError as exc:
                 self._reply(422, {"error": "no_model", "detail": str(exc)})
                 return
             self._reply(

@@ -65,7 +65,9 @@ def _base_signal(kind: str, t: np.ndarray, rng: np.random.Generator) -> np.ndarr
     if kind == "temperature":
         base, amp = rng.uniform(18, 24), rng.uniform(4, 7)
         trend = rng.uniform(-2, 2) / 30 * days
-        return base + trend + amp * np.sin(2 * np.pi * (hours - 9) / 24) + rng.normal(0, 0.3, t.size)
+        return (
+            base + trend + amp * np.sin(2 * np.pi * (hours - 9) / 24) + rng.normal(0, 0.3, t.size)
+        )
     if kind == "humidity":
         base, amp = rng.uniform(60, 75), rng.uniform(10, 18)
         y = base - amp * np.sin(2 * np.pi * (hours - 9) / 24) + rng.normal(0, 1.0, t.size)

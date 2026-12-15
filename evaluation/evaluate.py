@@ -186,7 +186,9 @@ def tune(validation: list[Stream]) -> dict[str, float]:
     forests = [forest_scores(s) for s in validation]
     best_q, best_qf1 = Q_GRID[-1], -1.0
     for q in Q_GRID:
-        rows = [metrics(s, sc >= cut[q]) for s, (sc, cut, _) in zip(validation, forests, strict=True)]
+        rows = [
+            metrics(s, sc >= cut[q]) for s, (sc, cut, _) in zip(validation, forests, strict=True)
+        ]
         agg = aggregate(rows)
         if agg["false_alerts_per_day"] <= MAX_FALSE_PER_DAY and agg["f1"] > best_qf1:
             best_q, best_qf1 = q, agg["f1"]
@@ -223,19 +225,30 @@ def run_streams(streams: list[Stream], k: float, q: float) -> dict[str, Any]:
 
 def _error_cases(s: Stream, m: dict[str, Any], c: dict[str, np.ndarray]) -> list[dict[str, Any]]:
     cases = [
-        {"kind": "missed_event", "stream": s.name, "sensor": s.sensor.name, "fault": e["type"],
-         "start_hour": int((e["start"] % DAY) // HOUR),
-         "duration_h": round((e["end"] - e["start"]) / HOUR, 1)}
+        {
+            "kind": "missed_event",
+            "stream": s.name,
+            "sensor": s.sensor.name,
+            "fault": e["type"],
+            "start_hour": int((e["start"] % DAY) // HOUR),
+            "duration_h": round((e["end"] - e["start"]) / HOUR, 1),
+        }
         for e in m["missed"]
     ]
     cut = _split(s)
     false_idx = np.flatnonzero(m["false_mask"]) + cut
     for i in false_idx[:3]:
         cases.append(
-            {"kind": "false_alert", "stream": s.name, "sensor": s.sensor.name, "fault": "",
-             "start_hour": int((s.ts[i] % DAY) // HOUR), "value": round(float(s.values[i]), 2),
-             "confidence": round(float(c["confidence"][i]), 3),
-             "after_gap": bool(i > 0 and s.ts[i] - s.ts[i - 1] > 2 * s.sensor.interval_s)}
+            {
+                "kind": "false_alert",
+                "stream": s.name,
+                "sensor": s.sensor.name,
+                "fault": "",
+                "start_hour": int((s.ts[i] % DAY) // HOUR),
+                "value": round(float(s.values[i]), 2),
+                "confidence": round(float(c["confidence"][i]), 3),
+                "after_gap": bool(i > 0 and s.ts[i] - s.ts[i - 1] > 2 * s.sensor.interval_s),
+            }
         )
     return cases
 
@@ -249,9 +262,9 @@ def by_group(per: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 rows = [m for m in per[d] if m[field_name] == value]
                 out[key].setdefault(value, {})[d] = aggregate(rows)
         for ft in FAULT_TYPES:
-            total = sum(
-                1 for m in per[d] for e in m["missed"] if e["type"] == ft
-            ) + sum(m["caught_types"].count(ft) for m in per[d])
+            total = sum(1 for m in per[d] for e in m["missed"] if e["type"] == ft) + sum(
+                m["caught_types"].count(ft) for m in per[d]
+            )
             caught = sum(m["caught_types"].count(ft) for m in per[d])
             out["fault"].setdefault(ft, {})[d] = {"caught": caught, "total": total}
     return out
@@ -260,7 +273,10 @@ def by_group(per: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
 def memory_probe(stream: Stream, k: float) -> dict[str, float]:
     """Peak Python memory (tracemalloc) to fit and score one stream with C and D."""
     out = {}
-    for name, fn in (("C", lambda: seasonal_scores(stream, k)), ("D", lambda: forest_scores(stream))):
+    for name, fn in (
+        ("C", lambda: seasonal_scores(stream, k)),
+        ("D", lambda: forest_scores(stream)),
+    ):
         tracemalloc.start()
         t0 = time.perf_counter()
         fn()
@@ -279,7 +295,9 @@ def forest_call_latency(stream: Stream, samples: int = 300) -> list[float]:
     cut = _split(stream)
     out = []
     for i in range(cut, min(stream.ts.size, cut + samples)):
-        req = ScoreRequest(stream.name, int(stream.ts[i]), float(stream.values[i]), pairs[i - 20 : i])
+        req = ScoreRequest(
+            stream.name, int(stream.ts[i]), float(stream.values[i]), pairs[i - 20 : i]
+        )
         t0 = time.perf_counter()
         scorer.score(req)
         out.append((time.perf_counter() - t0) * 1000)
@@ -355,8 +373,10 @@ def write_outputs(result: dict[str, Any], out_dir: Path) -> None:
     seed = str(result["config"]["test_seeds"][0])
     run = result["runs"][seed]
     lines = [
-        f"# Evaluation summary (seed {seed}, chosen {result['config']['chosen']})", "",
-        "| Detector | Precision | Recall | F1 | Event recall | False alerts/day | Median delay (min) |",
+        f"# Evaluation summary (seed {seed}, chosen {result['config']['chosen']})",
+        "",
+        "| Detector | Precision | Recall | F1 | Event recall | False alerts/day "
+        "| Median delay (min) |",
         "|---|---|---|---|---|---|---|",
     ]
     for d in DETECTORS:
@@ -366,11 +386,18 @@ def write_outputs(result: dict[str, Any], out_dir: Path) -> None:
             f"{o['false_alerts_per_day']} | {o['median_delay_min']} |"
         )
     (out_dir / "evaluation_summary.md").write_text("\n".join(lines) + "\n")
-    keys = ["kind", "stream", "sensor", "fault", "start_hour", "duration_h", "value",
-            "confidence", "after_gap"]
-    rows = [",".join(keys)] + [
-        ",".join(str(e.get(k, "")) for k in keys) for e in run["errors"]
+    keys = [
+        "kind",
+        "stream",
+        "sensor",
+        "fault",
+        "start_hour",
+        "duration_h",
+        "value",
+        "confidence",
+        "after_gap",
     ]
+    rows = [",".join(keys)] + [",".join(str(e.get(k, "")) for k in keys) for e in run["errors"]]
     (out_dir / "error_cases.csv").write_text("\n".join(rows) + "\n")
 
 

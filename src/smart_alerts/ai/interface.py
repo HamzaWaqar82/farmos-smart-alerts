@@ -23,13 +23,13 @@ class ScorerError(Exception):
     event = "error"
 
 
-class ScorerUnavailable(ScorerError):
+class ScorerUnavailableError(ScorerError):
     """The model or service cannot be reached."""
 
     event = "unavailable"
 
 
-class ScorerTimeout(ScorerError):
+class ScorerTimeoutError(ScorerError):
     """The model did not answer within the configured time limit."""
 
     event = "timeout"
@@ -41,13 +41,13 @@ class ScorerAuthError(ScorerError):
     event = "auth_error"
 
 
-class MalformedResponse(ScorerError):
+class MalformedResponseError(ScorerError):
     """The provider answered, but not with a valid result object."""
 
     event = "invalid_output"
 
 
-class NotEnoughData(ScorerError):
+class NotEnoughDataError(ScorerError):
     """The stream does not have enough history to fit a model."""
 
     event = "no_model"

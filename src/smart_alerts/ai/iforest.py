@@ -13,7 +13,7 @@ from smart_alerts.ai.features import FEATURE_WINDOW, hour_of_day, split_history,
 from smart_alerts.ai.interface import (
     FLAG_NORMAL,
     FLAG_UNUSUAL,
-    NotEnoughData,
+    NotEnoughDataError,
     Scorer,
     ScoreRequest,
     ScoreResult,
@@ -62,7 +62,7 @@ class IsolationForestScorer(Scorer):
         ts, vals = split_history(history)
         x = feature_matrix(ts, vals)
         if x.shape[0] < MIN_TRAIN_POINTS:
-            raise NotEnoughData(f"{stream}: need {MIN_TRAIN_POINTS} feature rows to fit")
+            raise NotEnoughDataError(f"{stream}: need {MIN_TRAIN_POINTS} feature rows to fit")
         forest = IsolationForest(n_estimators=self.n_estimators, random_state=self.seed)
         forest.fit(x)
         cutoff = float(np.quantile(-forest.score_samples(x), self.quantile))
@@ -92,7 +92,7 @@ class IsolationForestScorer(Scorer):
         ts, vals = split_history(request.history)
         window = np.append(vals[-(FEATURE_WINDOW - 1) :], request.value)
         if window.size < FEATURE_WINDOW:
-            raise NotEnoughData(f"{request.stream}: window too short for features")
+            raise NotEnoughDataError(f"{request.stream}: window too short for features")
         x = window_features(window, int(hour_of_day(request.timestamp))).reshape(1, -1)
         score = float(-model.forest.score_samples(x)[0])
         flag = FLAG_UNUSUAL if score >= model.cutoff else FLAG_NORMAL

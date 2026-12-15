@@ -25,7 +25,7 @@ from smart_alerts.ai.features import (
 from smart_alerts.ai.interface import (
     FLAG_NORMAL,
     FLAG_UNUSUAL,
-    NotEnoughData,
+    NotEnoughDataError,
     Scorer,
     ScoreRequest,
     ScoreResult,
@@ -104,7 +104,7 @@ class SeasonalBaselineScorer(Scorer):
     def fit(self, stream: str, history: Sequence[tuple[int, float]]) -> str:
         ts, vals = split_history(history)
         if ts.size == 0 or (ts[-1] - ts[0]) < MIN_FIT_DAYS * SECONDS_PER_DAY:
-            raise NotEnoughData(f"{stream}: need at least {MIN_FIT_DAYS} days to fit")
+            raise NotEnoughDataError(f"{stream}: need at least {MIN_FIT_DAYS} days to fit")
         hours = hour_of_day(ts)
         level = _daily_level(ts, vals)
         offset = vals - level

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from smart_alerts.ai.interface import NotEnoughData, Scorer, ScoreRequest, ScoreResult
+from smart_alerts.ai.interface import NotEnoughDataError, Scorer, ScoreRequest, ScoreResult
 
 
 class NullScorer(Scorer):
@@ -11,4 +11,4 @@ class NullScorer(Scorer):
     name = "null"
 
     def score(self, request: ScoreRequest) -> ScoreResult:
-        raise NotEnoughData("NullScorer: AI disabled, fixed rule will be used")
+        raise NotEnoughDataError("NullScorer: AI disabled, fixed rule will be used")

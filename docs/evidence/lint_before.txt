@@ -1,0 +1,385 @@
+evaluation/dataset.py:68:101: E501 Line too long (101 > 100)
+evaluation/evaluate.py:189:101: E501 Line too long (102 > 100)
+evaluation/evaluate.py:263:101: E501 Line too long (102 > 100)
+evaluation/evaluate.py:282:101: E501 Line too long (102 > 100)
+evaluation/evaluate.py:359:101: E501 Line too long (104 > 100)
+src/smart_alerts/ai/http_scorer.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src/smart_alerts/ai/http_scorer.py:107:101: E501 Line too long (101 > 100)
+src/smart_alerts/ai/http_scorer.py:111:16: UP041 [*] Replace aliased errors with `TimeoutError`
+src/smart_alerts/ai/interface.py:26:7: N818 Exception name `ScorerUnavailable` should be named with an Error suffix
+src/smart_alerts/ai/interface.py:32:7: N818 Exception name `ScorerTimeout` should be named with an Error suffix
+src/smart_alerts/ai/interface.py:44:7: N818 Exception name `MalformedResponse` should be named with an Error suffix
+src/smart_alerts/ai/interface.py:50:7: N818 Exception name `NotEnoughData` should be named with an Error suffix
+src/smart_alerts/ai/mock_scorer.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+src/smart_alerts/data/repository.py:182:101: E501 Line too long (101 > 100)
+src/smart_alerts/data/repository.py:222:101: E501 Line too long (102 > 100)
+src/smart_alerts/data/repository.py:240:101: E501 Line too long (104 > 100)
+src/smart_alerts/rules/output_rules.py:17:7: N818 Exception name `OutputRuleViolation` should be named with an Error suffix
+src/smart_alerts/rules/output_rules.py:21:5: C901 `check_output` is too complex (11 > 10)
+src/smart_alerts/services/anomaly_check.py:7:1: I001 [*] Import block is un-sorted or un-formatted
+src/smart_alerts/services/logging_setup.py:17:101: E501 Line too long (101 > 100)
+src/smart_alerts/services/workflow.py:36:7: N818 Exception name `AccessDenied` should be named with an Error suffix
+src/smart_alerts/web/app.py:53:5: C901 `create_app` is too complex (14 > 10)
+tests/ai/test_adapters.py:33:101: E501 Line too long (101 > 100)
+tests/ai/test_ai_behaviour.py:26:101: E501 Line too long (103 > 100)
+tests/conftest.py:3:1: I001 [*] Import block is un-sorted or un-formatted
+tests/conftest.py:36:101: E501 Line too long (103 > 100)
+tests/integration/test_evaluation.py:3:1: I001 [*] Import block is un-sorted or un-formatted
+Found 27 errors.
+[*] 6 fixable with `--fix`.
+unformatted: File would be reformatted
+  --> evaluation/dataset.py:68:16
+   |
+67 |         trend = rng.uniform(-2, 2) / 30 * days
+   -         return base + trend + amp * np.sin(2 * np.pi * (hours - 9) / 24) + rng.normal(0, 0.3, t.size)
+68 +         return (
+69 +             base + trend + amp * np.sin(2 * np.pi * (hours - 9) / 24) + rng.normal(0, 0.3, t.size)
+70 +         )
+71 |     if kind == "humidity":
+   |
+
+unformatted: File would be reformatted
+   --> evaluation/evaluate.py:189:17
+    |
+188 |     for q in Q_GRID:
+    -         rows = [metrics(s, sc >= cut[q]) for s, (sc, cut, _) in zip(validation, forests, strict=True)]
+189 +         rows = [
+190 +             metrics(s, sc >= cut[q]) for s, (sc, cut, _) in zip(validation, forests, strict=True)
+191 +         ]
+192 |         agg = aggregate(rows)
+--------------------------------------------------------------------------------
+227 |     cases = [
+    -         {"kind": "missed_event", "stream": s.name, "sensor": s.sensor.name, "fault": e["type"],
+    -          "start_hour": int((e["start"] % DAY) // HOUR),
+    -          "duration_h": round((e["end"] - e["start"]) / HOUR, 1)}
+228 +         {
+229 +             "kind": "missed_event",
+230 +             "stream": s.name,
+231 +             "sensor": s.sensor.name,
+232 +             "fault": e["type"],
+233 +             "start_hour": int((e["start"] % DAY) // HOUR),
+234 +             "duration_h": round((e["end"] - e["start"]) / HOUR, 1),
+235 +         }
+236 |         for e in m["missed"]
+--------------------------------------------------------------------------------
+241 |         cases.append(
+    -             {"kind": "false_alert", "stream": s.name, "sensor": s.sensor.name, "fault": "",
+    -              "start_hour": int((s.ts[i] % DAY) // HOUR), "value": round(float(s.values[i]), 2),
+    -              "confidence": round(float(c["confidence"][i]), 3),
+    -              "after_gap": bool(i > 0 and s.ts[i] - s.ts[i - 1] > 2 * s.sensor.interval_s)}
+242 +             {
+243 +                 "kind": "false_alert",
+244 +                 "stream": s.name,
+245 +                 "sensor": s.sensor.name,
+246 +                 "fault": "",
+247 +                 "start_hour": int((s.ts[i] % DAY) // HOUR),
+248 +                 "value": round(float(s.values[i]), 2),
+249 +                 "confidence": round(float(c["confidence"][i]), 3),
+250 +                 "after_gap": bool(i > 0 and s.ts[i] - s.ts[i - 1] > 2 * s.sensor.interval_s),
+251 +             }
+252 |         )
+--------------------------------------------------------------------------------
+264 |         for ft in FAULT_TYPES:
+    -             total = sum(
+    -                 1 for m in per[d] for e in m["missed"] if e["type"] == ft
+    -             ) + sum(m["caught_types"].count(ft) for m in per[d])
+265 +             total = sum(1 for m in per[d] for e in m["missed"] if e["type"] == ft) + sum(
+266 +                 m["caught_types"].count(ft) for m in per[d]
+267 +             )
+268 |             caught = sum(m["caught_types"].count(ft) for m in per[d])
+--------------------------------------------------------------------------------
+275 |     out = {}
+    -     for name, fn in (("C", lambda: seasonal_scores(stream, k)), ("D", lambda: forest_scores(stream))):
+276 +     for name, fn in (
+277 +         ("C", lambda: seasonal_scores(stream, k)),
+278 +         ("D", lambda: forest_scores(stream)),
+279 +     ):
+280 |         tracemalloc.start()
+--------------------------------------------------------------------------------
+297 |     for i in range(cut, min(stream.ts.size, cut + samples)):
+    -         req = ScoreRequest(stream.name, int(stream.ts[i]), float(stream.values[i]), pairs[i - 20 : i])
+298 +         req = ScoreRequest(
+299 +             stream.name, int(stream.ts[i]), float(stream.values[i]), pairs[i - 20 : i]
+300 +         )
+301 |         t0 = time.perf_counter()
+--------------------------------------------------------------------------------
+375 |     lines = [
+    -         f"# Evaluation summary (seed {seed}, chosen {result['config']['chosen']})", "",
+376 +         f"# Evaluation summary (seed {seed}, chosen {result['config']['chosen']})",
+377 +         "",
+378 |         "| Detector | Precision | Recall | F1 | Event recall | False alerts/day | Median delay (min) |",
+--------------------------------------------------------------------------------
+387 |     (out_dir / "evaluation_summary.md").write_text("\n".join(lines) + "\n")
+    -     keys = ["kind", "stream", "sensor", "fault", "start_hour", "duration_h", "value",
+    -             "confidence", "after_gap"]
+    -     rows = [",".join(keys)] + [
+    -         ",".join(str(e.get(k, "")) for k in keys) for e in run["errors"]
+388 +     keys = [
+389 +         "kind",
+390 +         "stream",
+391 +         "sensor",
+392 +         "fault",
+393 +         "start_hour",
+394 +         "duration_h",
+395 +         "value",
+396 +         "confidence",
+397 +         "after_gap",
+398 |     ]
+399 +     rows = [",".join(keys)] + [",".join(str(e.get(k, "")) for k in keys) for e in run["errors"]]
+400 |     (out_dir / "error_cases.csv").write_text("\n".join(rows) + "\n")
+    |
+
+unformatted: File would be reformatted
+   --> src/smart_alerts/ai/http_scorer.py:107:39
+    |
+106 |             if exc.code in (401, 403):
+    -                 raise ScorerAuthError(f"scoring service rejected credentials ({exc.code})") from None
+107 +                 raise ScorerAuthError(
+108 +                     f"scoring service rejected credentials ({exc.code})"
+109 +                 ) from None
+110 |             if exc.code == 422:
+    |
+
+unformatted: File would be reformatted
+   --> src/smart_alerts/data/repository.py:182:25
+    |
+181 |         with self._tx() as cur:
+    -             cur.execute(f"INSERT INTO anomaly_result ({cols}) VALUES ({marks})", tuple(row.values()))
+182 +             cur.execute(
+183 +                 f"INSERT INTO anomaly_result ({cols}) VALUES ({marks})", tuple(row.values())
+184 +             )
+185 |             return int(cur.lastrowid or 0)
+--------------------------------------------------------------------------------
+223 |         with self._tx() as cur:
+    -             cur.execute(f"INSERT INTO review_feedback ({cols}) VALUES ({marks})", tuple(row.values()))
+224 +             cur.execute(
+225 +                 f"INSERT INTO review_feedback ({cols}) VALUES ({marks})", tuple(row.values())
+226 +             )
+227 |             return int(cur.lastrowid or 0)
+--------------------------------------------------------------------------------
+243 |         with self._tx() as cur:
+    -             cur.execute(f"INSERT INTO scoring_event_log ({cols}) VALUES ({marks})", tuple(row.values()))
+244 +             cur.execute(
+245 +                 f"INSERT INTO scoring_event_log ({cols}) VALUES ({marks})", tuple(row.values())
+246 +             )
+247 |
+    |
+
+unformatted: File would be reformatted
+  --> src/smart_alerts/rules/output_rules.py:41:49
+   |
+40 |         raise OutputRuleViolation("model_version is empty")
+   -     if len(result.reasons) > MAX_REASONS or any(
+   -         len(r) > MAX_REASON_LENGTH for r in result.reasons
+   -     ):
+41 +     if len(result.reasons) > MAX_REASONS or any(len(r) > MAX_REASON_LENGTH for r in result.reasons):
+42 |         raise OutputRuleViolation("reasons too many or too long")
+   |
+
+unformatted: File would be reformatted
+   --> src/smart_alerts/services/anomaly_check.py:159:25
+    |
+158 |         log_event(
+    -             self.logger, "ai_check", request_id=request_id, stream=stream.name,
+    -             outcome="invalid_input", status=decision.status, source=decision.source,
+159 +             self.logger,
+160 +             "ai_check",
+161 +             request_id=request_id,
+162 +             stream=stream.name,
+163 +             outcome="invalid_input",
+164 +             status=decision.status,
+165 +             source=decision.source,
+166 |             message=message,
+--------------------------------------------------------------------------------
+287 |         self._store(
+    -             stream, reading_id, reading, shadow_decision, attempt.result, attempt, request_id,
+288 +             stream,
+289 +             reading_id,
+290 +             reading,
+291 +             shadow_decision,
+292 +             attempt.result,
+293 +             attempt,
+294 +             request_id,
+295 |             shadow=True,
+    |
+
+unformatted: File would be reformatted
+  --> src/smart_alerts/services/logging_setup.py:17:19
+   |
+16 | LOGGER_NAME = "smart_alerts"
+   - SENSITIVE_KEYS = ("private_key", "api_key", "apikey", "password", "token", "authorization", "secret")
+17 + SENSITIVE_KEYS = (
+18 +     "private_key",
+19 +     "api_key",
+20 +     "apikey",
+21 +     "password",
+22 +     "token",
+23 +     "authorization",
+24 +     "secret",
+25 + )
+26 | _PATTERN = re.compile(
+   |
+
+unformatted: File would be reformatted
+   --> src/smart_alerts/services/workflow.py:181:18
+    |
+180 |             self.repo.log_event(
+    -                 {"event": "access_denied", "message": f"uid {uid} tried {action}",
+    -                  "created": int(self.clock())}
+181 +                 {
+182 +                     "event": "access_denied",
+183 +                     "message": f"uid {uid} tried {action}",
+184 +                     "created": int(self.clock()),
+185 +                 }
+186 |             )
+    |
+
+unformatted: File would be reformatted
+   --> tests/ai/test_adapters.py:33:26
+    |
+32  |
+    - @pytest.mark.parametrize("scorer", [SeasonalBaselineScorer(), IsolationForestScorer(), MockScorer()])
+33  + @pytest.mark.parametrize(
+34  +     "scorer", [SeasonalBaselineScorer(), IsolationForestScorer(), MockScorer()]
+35  + )
+36  | def test_tc09_adapter_returns_standard_result(scorer):
+--------------------------------------------------------------------------------
+64  |     "payload",
+    -     [[], "x", {}, {"flag": "unusual"}, {"flag": "odd", "score": 1, "cutoff": 1, "confidence": 1,
+    -                                          "reasons": [], "model_version": "v"},
+    -      {"flag": "unusual", "score": "high", "cutoff": 1, "confidence": 1, "reasons": [],
+    -       "model_version": "v"},
+    -      {"flag": "unusual", "score": 1, "cutoff": 1, "confidence": 1, "reasons": "r",
+    -       "model_version": "v"}],
+65  +     [
+66  +         [],
+67  +         "x",
+68  +         {},
+69  +         {"flag": "unusual"},
+70  +         {
+71  +             "flag": "odd",
+72  +             "score": 1,
+73  +             "cutoff": 1,
+74  +             "confidence": 1,
+75  +             "reasons": [],
+76  +             "model_version": "v",
+77  +         },
+78  +         {
+79  +             "flag": "unusual",
+80  +             "score": "high",
+81  +             "cutoff": 1,
+82  +             "confidence": 1,
+83  +             "reasons": [],
+84  +             "model_version": "v",
+85  +         },
+86  +         {
+87  +             "flag": "unusual",
+88  +             "score": 1,
+89  +             "cutoff": 1,
+90  +             "confidence": 1,
+91  +             "reasons": "r",
+92  +             "model_version": "v",
+93  +         },
+94  +     ],
+95  | )
+--------------------------------------------------------------------------------
+173 |         req = urllib.request.Request(
+    -             f"http://127.0.0.1:{server.server_port}/score", data=b"{}", method="POST",
+174 +             f"http://127.0.0.1:{server.server_port}/score",
+175 +             data=b"{}",
+176 +             method="POST",
+177 |             headers={"X-Api-Key": API_KEY},
+    |
+
+unformatted: File would be reformatted
+  --> tests/ai/test_ai_behaviour.py:26:17
+   |
+25 |     for value in (expected_value(NOW), expected_value(NOW) + 6):
+   -         outs = {(r.flag, r.score, r.confidence) for r in (model.score(_req(value)) for _ in range(10))}
+26 +         outs = {
+27 +             (r.flag, r.score, r.confidence) for r in (model.score(_req(value)) for _ in range(10))
+28 +         }
+29 |         assert len(outs) == 1  # number of different outputs recorded: 1
+   |
+
+unformatted: File would be reformatted
+   --> tests/conftest.py:36:20
+    |
+35  |         hour = (t % DAY) / 3600
+    -         out.append((t, round(20 + 5 * math.sin(2 * math.pi * (hour - 9) / 24) + 0.2 * math.sin(i), 3)))
+36  +         out.append(
+37  +             (t, round(20 + 5 * math.sin(2 * math.pi * (hour - 9) / 24) + 0.2 * math.sin(i), 3))
+38  +         )
+39  |     return out
+--------------------------------------------------------------------------------
+111 | __all__ = [
+    -     "API_KEY", "DAY", "FLAG_NORMAL", "MANAGER", "NOW", "SENSOR_KEY", "START", "STREAM",
+    -     "VIEWER", "WORKER", "expected_value", "post", "read_log", "result", "series",
+112 +     "API_KEY",
+113 +     "DAY",
+114 +     "FLAG_NORMAL",
+115 +     "MANAGER",
+116 +     "NOW",
+117 +     "SENSOR_KEY",
+118 +     "START",
+119 +     "STREAM",
+120 +     "VIEWER",
+121 +     "WORKER",
+122 +     "expected_value",
+123 +     "post",
+124 +     "read_log",
+125 +     "result",
+126 +     "series",
+127 | ]
+    |
+
+unformatted: File would be reformatted
+  --> tests/failure/test_failure_injection.py:66:17
+   |
+65 |     stream = wf.repo.stream(STREAM)
+   -     for bad in (Reading(STREAM, NOW, float("nan")), Reading(STREAM, NOW, 999.0),
+   -                 {"value": 20}, Reading(STREAM, 5, 20.0)):
+66 +     for bad in (
+67 +         Reading(STREAM, NOW, float("nan")),
+68 +         Reading(STREAM, NOW, 999.0),
+69 +         {"value": 20},
+70 +         Reading(STREAM, 5, 20.0),
+71 +     ):
+72 |         outcome = wf.check.check(stream, 0, bad, rule_fired=False)  # type: ignore[arg-type]
+   |
+
+unformatted: File would be reformatted
+  --> tests/system/test_ui.py:62:21
+   |
+61 |     assert r.get_json()["status"] == "accepted" and r.get_json()["log_id"]
+   -     r = client.post(f"/review/{ids[1]}?uid={WORKER}",
+   -                     json={"action": "edit", "corrected_flag": "normal", "note": "gate open"})
+62 +     r = client.post(
+63 +         f"/review/{ids[1]}?uid={WORKER}",
+64 +         json={"action": "edit", "corrected_flag": "normal", "note": "gate open"},
+65 +     )
+66 |     assert r.get_json()["status"] == "corrected"
+--------------------------------------------------------------------------------
+82 |     assert "greenhouse_temp" in client.get("/").get_data(as_text=True)
+   -     bad = client.post(f"/api/data_stream/{STREAM}/data", data="not json",
+   -                       headers={"X-Private-Key": SENSOR_KEY})
+83 +     bad = client.post(
+84 +         f"/api/data_stream/{STREAM}/data", data="not json", headers={"X-Private-Key": SENSOR_KEY}
+85 +     )
+86 |     assert bad.status_code == 400
+   |
+
+unformatted: File would be reformatted
+  --> tests/unit/test_validation.py:49:26
+   |
+48 |
+   - @pytest.mark.parametrize(("value", "ok"), [(-40.0, True), (70.0, True), (-40.01, False),
+   -                                            (70.01, False), (float("nan"), False)])
+49 + @pytest.mark.parametrize(
+50 +     ("value", "ok"),
+51 +     [(-40.0, True), (70.0, True), (-40.01, False), (70.01, False), (float("nan"), False)],
+52 + )
+53 | def test_tc04_range_boundaries(value, ok):
+   |
+
+14 files would be reformatted, 33 files already formatted

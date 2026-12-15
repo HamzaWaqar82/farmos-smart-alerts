@@ -17,14 +17,14 @@ from typing import Any
 
 from smart_alerts.ai.interface import (
     VALID_FLAGS,
-    MalformedResponse,
-    NotEnoughData,
+    MalformedResponseError,
+    NotEnoughDataError,
     Scorer,
     ScorerAuthError,
-    ScorerTimeout,
-    ScorerUnavailable,
     ScoreRequest,
     ScoreResult,
+    ScorerTimeoutError,
+    ScorerUnavailableError,
 )
 from smart_alerts.config.settings import ConfigError, is_local_url
 
@@ -32,17 +32,17 @@ REQUIRED_FIELDS = ("flag", "score", "cutoff", "confidence", "reasons", "model_ve
 
 
 def parse_result(payload: Any, latency_ms: float) -> ScoreResult:
-    """Turn the service's JSON into a ``ScoreResult`` or raise ``MalformedResponse``."""
+    """Turn the service's JSON into a ``ScoreResult`` or raise ``MalformedResponseError``."""
     if not isinstance(payload, Mapping):
-        raise MalformedResponse("response is not a JSON object")
+        raise MalformedResponseError("response is not a JSON object")
     missing = [f for f in REQUIRED_FIELDS if f not in payload]
     if missing:
-        raise MalformedResponse(f"response missing fields: {', '.join(missing)}")
+        raise MalformedResponseError(f"response missing fields: {', '.join(missing)}")
     if payload["flag"] not in VALID_FLAGS:
-        raise MalformedResponse(f"unknown flag {payload['flag']!r}")
+        raise MalformedResponseError(f"unknown flag {payload['flag']!r}")
     reasons = payload["reasons"]
     if not isinstance(reasons, list) or not all(isinstance(r, str) for r in reasons):
-        raise MalformedResponse("reasons must be a list of strings")
+        raise MalformedResponseError("reasons must be a list of strings")
     try:
         return ScoreResult(
             flag=str(payload["flag"]),
@@ -54,7 +54,7 @@ def parse_result(payload: Any, latency_ms: float) -> ScoreResult:
             latency_ms=latency_ms,
         )
     except (TypeError, ValueError) as exc:
-        raise MalformedResponse(f"non-numeric field: {exc}") from exc
+        raise MalformedResponseError(f"non-numeric field: {exc}") from exc
 
 
 class HttpScorer(Scorer):
@@ -93,9 +93,9 @@ class HttpScorer(Scorer):
         try:
             payload = json.loads(raw)
         except json.JSONDecodeError as exc:
-            raise MalformedResponse("response is not valid JSON") from exc
+            raise MalformedResponseError("response is not valid JSON") from exc
         if isinstance(payload, dict) and payload.get("error") == "no_model":
-            raise NotEnoughData(str(payload.get("detail", "no model")))
+            raise NotEnoughDataError(str(payload.get("detail", "no model")))
         return parse_result(payload, latency)
 
     def _send(self, req: urllib.request.Request) -> bytes:
@@ -104,13 +104,15 @@ class HttpScorer(Scorer):
                 return resp.read()
         except urllib.error.HTTPError as exc:
             if exc.code in (401, 403):
-                raise ScorerAuthError(f"scoring service rejected credentials ({exc.code})") from None
+                raise ScorerAuthError(
+                    f"scoring service rejected credentials ({exc.code})"
+                ) from None
             if exc.code == 422:
                 return exc.read()
-            raise ScorerUnavailable(f"scoring service returned HTTP {exc.code}") from None
-        except (TimeoutError, socket.timeout) as exc:
-            raise ScorerTimeout(f"no answer within {self.timeout_s}s") from exc
+            raise ScorerUnavailableError(f"scoring service returned HTTP {exc.code}") from None
+        except TimeoutError as exc:
+            raise ScorerTimeoutError(f"no answer within {self.timeout_s}s") from exc
         except urllib.error.URLError as exc:
             if isinstance(exc.reason, TimeoutError | socket.timeout):
-                raise ScorerTimeout(f"no answer within {self.timeout_s}s") from exc
-            raise ScorerUnavailable(f"scoring service unreachable: {exc.reason}") from exc
+                raise ScorerTimeoutError(f"no answer within {self.timeout_s}s") from exc
+            raise ScorerUnavailableError(f"scoring service unreachable: {exc.reason}") from exc

@@ -12,8 +12,8 @@ from collections.abc import Callable
 from smart_alerts.ai.interface import (
     FLAG_UNUSUAL,
     Scorer,
-    ScorerError,
     ScoreRequest,
+    ScorerError,
     ScoreResult,
 )
 
