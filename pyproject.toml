@@ -16,6 +16,8 @@ ignore = ["D102"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D101", "D103"]
+# Report text generator: long prose strings and one function per report section.
+"report/build_report.py" = ["D103", "E501"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10

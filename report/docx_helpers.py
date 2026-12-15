@@ -11,7 +11,7 @@ from pathlib import Path
 from docx import Document
 from docx.enum.section import WD_ORIENT
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_TAB_ALIGNMENT, WD_TAB_LEADER
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
@@ -59,11 +59,22 @@ def shade(cell, fill: str) -> None:
     tc_pr.append(shd)
 
 
+def set_widths(table, widths: list[float]) -> None:
+    """Fixed column widths that both Word and LibreOffice respect (gridCol + cell widths)."""
+    table.autofit = False
+    for i, w in enumerate(widths):
+        table.columns[i].width = Inches(w)
+    for row in table.rows:
+        for i, w in enumerate(widths):
+            row.cells[i].width = Inches(w)
+
+
 class Report:
     """Builder for the assignment report."""
 
     def __init__(self, header: str, footer: str) -> None:
         self.doc = Document()
+        self.headings: list[tuple[str, int]] = []
         self._fig = 0
         self._tab = 0
         styles = self.doc.styles
@@ -103,9 +114,11 @@ class Report:
 
     # ------------------------------------------------------------- text
     def h1(self, text: str) -> None:
+        self.headings.append((text, 1))
         self.doc.add_heading(text, level=1)
 
     def h2(self, text: str) -> None:
+        self.headings.append((text, 2))
         self.doc.add_heading(text, level=2)
 
     def h3(self, text: str) -> None:
@@ -198,9 +211,7 @@ class Report:
         hdr.set(qn("w:val"), "true")
         rpr.append(hdr)
         if widths:
-            for row in table.rows:
-                for i, w in enumerate(widths):
-                    row.cells[i].width = Inches(w)
+            set_widths(table, widths)
         if caption:
             self._tab += 1
             self.caption(f"Table {self._tab}. {caption}")
@@ -222,10 +233,20 @@ class Report:
         para.paragraph_format.space_after = Pt(space)
         _set_font(para.add_run(text), size, bold)
 
-    def toc(self) -> None:
-        """Word table-of-contents field (filled in when updated in Word/LibreOffice)."""
-        para = self.doc.add_paragraph()
-        _field(para, 'TOC \\o "1-2" \\h \\z \\u')
+    def toc(self, entries: list[tuple[str, int, int]]) -> None:
+        """Static contents list: (title, level, page). Pages come from a first-pass PDF."""
+        for title, level, page in entries:
+            para = self.doc.add_paragraph()
+            para.paragraph_format.space_after = Pt(1)
+            para.paragraph_format.left_indent = Inches(0.3 * (level - 1))
+            para.paragraph_format.tab_stops.add_tab_stop(
+                Inches(6.5), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS
+            )
+            _set_font(
+                para.add_run(f"{title}\t{page if page else ''}"),
+                11 if level > 1 else 12,
+                level == 1,
+            )
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
