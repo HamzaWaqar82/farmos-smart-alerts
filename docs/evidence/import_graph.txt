@@ -1,0 +1,17 @@
+importer -> imported (number of import statements)
+  config    -> -
+  ai        -> config(2)
+  rules     -> ai(3)
+  data      -> -
+  services  -> ai(4), config(2), data(2), rules(6)
+  web       -> services(1)
+
+package   LOC  Ce(out) Ca(in) instability
+  config    109      0      2   0.00
+  ai        619      1      2   0.33
+  rules     280      1      1   0.50
+  data      219      0      1   0.00
+  services  576      4      1   0.80
+  web       132      1      0   1.00
+
+layering violations: none
