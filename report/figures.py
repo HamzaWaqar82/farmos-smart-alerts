@@ -168,7 +168,83 @@ def main() -> None:
     recall_by_fault(run)
     false_by_sensor(run)
     architecture()
+    cover_banner()
     print("figures written to", OUT)
+
+
+def cover_banner() -> None:
+    """Cover artwork: sensor readings, the learned normal band and a flagged stuck sensor."""
+    import numpy as np
+
+    fig = plt.figure(figsize=(6.5, 3.4))
+    ax = fig.add_axes((0, 0, 1, 1))
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+    grad = np.linspace(0, 1, 256).reshape(1, -1)
+    ax.imshow(grad, extent=(0, 1, 0, 1), aspect="auto", cmap=_cover_cmap(), zorder=0)
+    x = np.linspace(0.04, 0.96, 300)
+    base = 0.30 + 0.09 * np.sin(2 * np.pi * (x - 0.3) * 1.6)
+    ax.fill_between(x, base - 0.045, base + 0.045, color="white", alpha=0.16, lw=0, zorder=1)
+    rng = np.random.default_rng(3)
+    xs = np.linspace(0.04, 0.96, 70)
+    ys = 0.30 + 0.09 * np.sin(2 * np.pi * (xs - 0.3) * 1.6) + rng.normal(0, 0.008, xs.size)
+    ys[48:56] = ys[48]  # a stuck sensor
+    ax.plot(xs, ys, color="white", lw=1.2, alpha=0.9, zorder=2)
+    ax.scatter(xs, ys, s=6, color="white", zorder=3)
+    ax.scatter(xs[48:56], ys[48:56], s=22, color="#f2b84b", zorder=4, edgecolor="white", lw=0.6)
+    ax.annotate(
+        "stuck sensor flagged by AI",
+        (xs[52], ys[52]),
+        (0.70, 0.08),
+        color="#f2b84b",
+        fontsize=7.5,
+        arrowprops={"arrowstyle": "-", "color": "#f2b84b", "lw": 0.7},
+    )
+    ax.text(
+        0.05,
+        0.86,
+        "COMSATS UNIVERSITY ISLAMABAD",
+        color="white",
+        fontsize=10,
+        fontweight="bold",
+        alpha=0.95,
+    )
+    ax.text(0.05, 0.80, "Department of Computer Science", color="white", fontsize=8.5, alpha=0.85)
+    ax.text(0.05, 0.64, "AI-Based Sensor Alerts", color="white", fontsize=22, fontweight="bold")
+    ax.text(0.05, 0.54, "for farmOS", color="white", fontsize=22, fontweight="bold")
+    ax.text(
+        0.05,
+        0.46,
+        "From design to a working, tested and evaluated prototype",
+        color="white",
+        fontsize=9,
+        style="italic",
+        alpha=0.9,
+    )
+    ax.add_patch(
+        FancyBboxPatch(
+            (0.745, 0.80), 0.205, 0.10, boxstyle="round,pad=0.01", fc="white", ec="none", alpha=0.95
+        )
+    )
+    ax.text(
+        0.8475,
+        0.85,
+        "ASSIGNMENT 03",
+        color="#1f4d2b",
+        fontsize=9,
+        fontweight="bold",
+        ha="center",
+        va="center",
+    )
+    fig.savefig(OUT / "fig_cover_banner.png", dpi=250)
+    plt.close(fig)
+
+
+def _cover_cmap():
+    from matplotlib.colors import LinearSegmentedColormap
+
+    return LinearSegmentedColormap.from_list("cover", ["#163b22", "#2f6b3a", "#3d3fa8"])
 
 
 if __name__ == "__main__":

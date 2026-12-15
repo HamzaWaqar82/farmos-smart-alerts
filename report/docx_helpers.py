@@ -251,3 +251,72 @@ class Report:
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.doc.save(str(path))
+
+
+def _cell_text(
+    cell,
+    text: str,
+    size: float,
+    bold: bool = False,
+    color: str | None = None,
+    align=WD_ALIGN_PARAGRAPH.LEFT,
+) -> None:
+    para = cell.paragraphs[0]
+    para.alignment = align
+    para.paragraph_format.space_after = Pt(1)
+    for i, line in enumerate(text.split("\n")):
+        if i:
+            para = cell.add_paragraph()
+            para.alignment = align
+            para.paragraph_format.space_after = Pt(1)
+        run = para.add_run(line)
+        _set_font(run, size, bold)
+        if color:
+            run.font.color.rgb = RGBColor.from_string(color)
+
+
+def _bottom_border(cell, color: str = "BFC8BC") -> None:
+    tc_pr = cell._tc.get_or_add_tcPr()
+    borders = OxmlElement("w:tcBorders")
+    bottom = OxmlElement("w:bottom")
+    for key, val in (("w:val", "single"), ("w:sz", "4"), ("w:color", color)):
+        bottom.set(qn(key), val)
+    borders.append(bottom)
+    tc_pr.append(borders)
+
+
+def cover_cards(report: Report, left: tuple[str, str], right: tuple[str, str]) -> None:
+    """Two side-by-side shaded cards: (title, body) each."""
+    table = report.doc.add_table(rows=1, cols=2)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    set_widths(table, [3.2, 3.2])
+    for cell, (title, body) in zip(table.rows[0].cells, (left, right), strict=True):
+        shade(cell, "EEF4EC")
+        _cell_text(cell, title.upper(), 9, True, "2F6B3A")
+        para = cell.add_paragraph()
+        para.paragraph_format.space_after = Pt(1)
+        _cell_text_append(para, body)
+    report.doc.add_paragraph().paragraph_format.space_after = Pt(2)
+
+
+def _cell_text_append(para, body: str) -> None:
+    lines = body.split("\n")
+    for i, line in enumerate(lines):
+        bold = line.startswith("**")
+        run = para.add_run(line.strip("*"))
+        _set_font(run, 12 if bold else 11, bold)
+        if i < len(lines) - 1:
+            run.add_break()
+
+
+def kv_list(report: Report, rows: list[tuple[str, str]]) -> None:
+    """Borderless label/value list with thin rules, used on the cover."""
+    table = report.doc.add_table(rows=0, cols=2)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for label, value in rows:
+        cells = table.add_row().cells
+        _cell_text(cells[0], label, 10, True, "2F6B3A")
+        _cell_text(cells[1], value, 11)
+        for c in cells:
+            _bottom_border(c)
+    set_widths(table, [2.0, 4.4])

@@ -19,7 +19,8 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-from docx_helpers import Report
+from docx.shared import Inches
+from docx_helpers import Report, cover_cards, kv_list
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "report" / "build"
@@ -30,8 +31,6 @@ MEMBERS = [
     ("Hafsa Ayesha", "CIIT/FA23-BSE-035/ISB", "h.ayesha081@gmail.com"),
     ("Hamza Waqar", "CIIT/FA23-BSE-037/ISB", "hamzawaqar2210@gmail.com"),
 ]
-SECTION = "[Section]"
-GROUP = "[Group No.]"
 DET_NAMES = {
     "A": "A. farmOS fixed rule (baseline)",
     "B": "B. Fixed rule, tightened",
@@ -127,37 +126,37 @@ def pct(x: float) -> str:
 
 # ---------------------------------------------------------------- the report
 def cover(r: Report, toc: list[tuple[str, int, int]]) -> None:
-    r.centered("COMSATS University Islamabad", 18, True, 4)
-    r.centered("Department of Computer Science", 14, False, 30)
-    r.centered("Assignment 03", 18, True, 6)
-    r.centered("From Design to Working Prototype: Building, Testing and Evaluating", 14, True, 2)
-    r.centered("AI-Based Sensor Alerts for farmOS", 14, True, 30)
-    r.centered("Subject: Software Construction and Development (CSE325)", 12, False, 4)
+    r.doc.add_picture(str(BUILD / "fig_cover_banner.png"), width=Inches(6.5))
+    r.centered("", 6, space=6)
+    r.centered("CSE325  |  Software Construction and Development", 14, True, 2)
     r.centered(
-        "CLO-3: Apply AI-driven techniques for software design, development and testing",
-        11,
+        "CLO-3: Apply AI-driven techniques for software design, development and testing, "
+        "including code generation, refactoring and debugging",
+        10.5,
         False,
-        30,
+        14,
     )
-    r.table(
-        ["Student full name", "Registration number"],
-        [[n, reg] for n, reg, _ in MEMBERS],
-        widths=[3.0, 3.0],
-        size=12,
+    cover_cards(
+        r,
+        ("Submitted by", "\n".join(f"**{n}**\n{reg}" for n, reg, _ in MEMBERS)),
+        (
+            "Submitted to",
+            "**Dr. Tahseen Riaz Abbasi**\nDepartment of Computer Science\n"
+            "COMSATS University Islamabad",
+        ),
     )
-    rows = [
-        ["Group number", GROUP],
-        ["Degree program", "Bachelor of Science in Software Engineering (2023-2027)"],
-        ["Semester", "7 (Fall 2026)"],
-        ["Section", SECTION],
-        ["Course", "CSE325 - Software Construction and Development"],
-        ["Instructor", "Dr. Tahseen Riaz Abbasi"],
-        ["Assignment number", "03"],
-        ["Date of submission", SUBMITTED],
-        ["University", "COMSATS University Islamabad, Islamabad Campus, Pakistan"],
-        ["Repository", REPO_URL],
-    ]
-    r.table(["Item", "Details"], rows, widths=[2.0, 4.5], size=11)
+    kv_list(
+        r,
+        [
+            ("Degree program", "Bachelor of Science in Software Engineering (2023-2027)"),
+            ("Semester", "7 (Fall 2026)"),
+            ("Course", "CSE325 - Software Construction and Development"),
+            ("Assignment", "03 - Implementation, testing and evaluation of the AI component"),
+            ("Date of submission", SUBMITTED),
+            ("Repository", REPO_URL),
+            ("University", "COMSATS University Islamabad, Islamabad Campus, Pakistan"),
+        ],
+    )
     r.page_break()
     r.centered("Table of Contents", 18, True, 10)
     r.toc(toc)
@@ -2380,10 +2379,7 @@ def appendices(r: Report, d: dict) -> None:
 def build(d: dict, toc: list[tuple[str, int, int]]) -> Report:
     """Assemble every section in the order required by the brief."""
     header = "Assignment 03 | Software Construction and Development | CSE325"
-    footer = (
-        f"BS Software Engineering | Semester 7 | Section {SECTION} | "
-        f"{MEMBERS[0][1]}, {MEMBERS[1][1]}"
-    )
+    footer = f"BS Software Engineering | Semester 7 | {MEMBERS[0][1]}, {MEMBERS[1][1]}"
     r = Report(header, footer)
     cover(r, toc)
     executive_summary(r, d)
