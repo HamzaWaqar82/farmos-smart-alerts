@@ -91,7 +91,13 @@ class AnomalyCheck:
     ) -> CheckOutcome:
         """Score one reading (or fall back) and store an Anomaly Result row."""
         request_id = uuid.uuid4().hex[:12]
-        attempt = self._attempt(stream, reading, request_id)
+        if self.settings.ai_enabled and self.scorer is not None:
+            spec = StreamSpec(stream.name, stream.min_valid, stream.max_valid)
+            try:
+                reading = revalidate(reading, spec)
+            except ValidationError as exc:
+                return self._reject_input(stream, request_id, rule_fired, str(exc))
+        attempt = self._attempt(stream, reading)
         ai_used = attempt.result if attempt.event == "scored" else None
         ai_failed = attempt.event not in ("scored", "ai_disabled", "warming_up")
         decision = decide(
@@ -135,14 +141,30 @@ class AnomalyCheck:
         return CheckOutcome(decision, result_id, attempt.event, ai_used, request_id)
 
     # ----------------------------------------------------------------- helpers
-    def _attempt(self, stream: StreamRow, reading: Reading, request_id: str) -> _AiAttempt:
+    def _reject_input(
+        self, stream: StreamRow, request_id: str, rule_fired: bool, message: str
+    ) -> CheckOutcome:
+        """Second validation layer failed: no model call, nothing stored, event logged."""
+        decision = decide(rule_fired, None, self.settings.confidence_threshold, ai_failed=True)
+        self.repo.log_event(
+            {
+                "stream_id": stream.id,
+                "request_id": request_id,
+                "event": "invalid_input",
+                "message": message,
+                "created": int(self.clock()),
+            }
+        )
+        log_event(
+            self.logger, "ai_check", request_id=request_id, stream=stream.name,
+            outcome="invalid_input", status=decision.status, source=decision.source,
+            message=message,
+        )
+        return CheckOutcome(decision, 0, "invalid_input", None, request_id)
+
+    def _attempt(self, stream: StreamRow, reading: Reading) -> _AiAttempt:
         if not self.settings.ai_enabled or self.scorer is None:
             return _AiAttempt(None, "ai_disabled", "AI feature flag is off", 0.0)
-        spec = StreamSpec(stream.name, stream.min_valid, stream.max_valid)
-        try:
-            reading = revalidate(reading, spec)
-        except ValidationError as exc:
-            return _AiAttempt(None, "invalid_input", str(exc), 0.0)
         full = self.repo.history(
             stream.id,
             before=reading.timestamp,
