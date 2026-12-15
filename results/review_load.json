@@ -1,0 +1,18 @@
+{
+  "temperature": {
+    "items": 775,
+    "per_stream_day": 2.59
+  },
+  "humidity": {
+    "items": 761,
+    "per_stream_day": 2.54
+  },
+  "soil_moisture": {
+    "items": 487,
+    "per_stream_day": 1.63
+  },
+  "light": {
+    "items": 1439,
+    "per_stream_day": 4.8
+  }
+}
