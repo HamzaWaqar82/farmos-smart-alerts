@@ -128,7 +128,7 @@ class AlertWorkflow:
     ) -> None:
         if rule_hit or outcome is None or outcome.ai is None:
             label = "Rule"
-            summary = " ".join(c.summary() for c in note.conditions)
+            summary = " ".join(c.summary() for c in note.conditions if c.evaluate(reading.value))
             body = f"Data stream: {reading.stream} Actual value: {reading.value:g}. {summary}"
             if outcome is not None and outcome.event not in ("scored", "ai_disabled"):
                 body += " Note: AI scoring was unavailable; the standard rule was used."

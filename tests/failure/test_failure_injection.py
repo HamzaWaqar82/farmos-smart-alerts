@@ -40,6 +40,7 @@ def test_tc20_model_service_unavailable(make_workflow, settings):
     assert later.body["check"]["source"] == "rule_fallback"
     mail = wf.repo.outbox()[-1]
     assert mail["label"] == "Rule" and "AI scoring was unavailable" in mail["body"]
+    assert "greater than 35" in mail["body"] and "less than 5" not in mail["body"]  # D-04
     assert '"outcome": "unavailable"' in read_log(settings)
 
 

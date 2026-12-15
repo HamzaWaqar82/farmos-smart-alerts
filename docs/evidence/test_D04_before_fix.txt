@@ -1,0 +1,6 @@
+E       AssertionError: assert ('greater than 35' in 'Data stream: greenhouse_temp Actual value: 38. The value is less than 5. The value is greater than 35. Note: AI scoring was unavailable; the standard rule was used.' and 'less than 5' not in 'Data stream...le was used.'
+E         
+E         'less than 5' is contained here:
+E            value is less than 5. The value is greater than 35. Note: AI scoring was unavailable; the standard rule was used.
+E         ?           +++++++++++)
+1 failed in 0.62s
