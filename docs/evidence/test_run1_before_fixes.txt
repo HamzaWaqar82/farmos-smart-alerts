@@ -1,0 +1,143 @@
+============================= test session starts ==============================
+collected 94 items
+
+tests/ai/test_adapters.py ...................                            [ 20%]
+tests/ai/test_ai_behaviour.py ........F.                                 [ 30%]
+tests/failure/test_failure_injection.py F.F.F.                           [ 37%]
+tests/integration/test_evaluation.py ..                                  [ 39%]
+tests/integration/test_workflow.py ........                              [ 47%]
+tests/nonfunctional/test_nonfunctional.py ...F.                          [ 53%]
+tests/system/test_ui.py .....                                            [ 58%]
+tests/unit/test_rules.py .....................                           [ 80%]
+tests/unit/test_validation.py ..................                         [100%]
+
+=================================== FAILURES ===================================
+________________ test_normal_values_not_flagged_at_any_hour[18] ________________
+
+hour = 18
+
+    @pytest.mark.parametrize("hour", [0, 6, 12, 18])
+    def test_normal_values_not_flagged_at_any_hour(hour):
+        model = _model()
+        ts = NOW + hour * 3600
+>       assert model.score(_req(expected_value(ts), ts=ts)).flag == "normal"
+E       AssertionError: assert 'unusual' == 'normal'
+E         
+E         - normal
+E         + unusual
+
+tests/ai/test_ai_behaviour.py:79: AssertionError
+_____________________ test_tc20_model_service_unavailable ______________________
+
+make_workflow = <function make_workflow.<locals>.factory at 0x7f3f39642a20>
+settings = Settings(ai_enabled=True, scorer='seasonal', shadow_scorer=None, timeout_s=0.2, confidence_threshold=0.6, sensitivity_...:8765', db_path=':memory:', log_path='/tmp/pytest-of-hamzah/pytest-3/test_tc20_model_service_unavai0/smart_alerts.log')
+
+    def test_tc20_model_service_unavailable(make_workflow, settings):
+        server = _service(SeasonalBaselineScorer())
+        url = f"http://127.0.0.1:{server.server_port}"
+        wf = make_workflow(scorer=HttpScorer(url, API_KEY, timeout_s=1.0))
+        assert post(wf, 21.0).body["check"]["event"] == "scored"  # works while running
+        server.shutdown()
+        server.server_close()  # stop the model service
+        hot = post(wf, 38.0, ts=NOW + 900)
+        later = post(wf, 21.0, ts=NOW + 1800)
+        assert hot.status_code == later.status_code == 201  # system stays usable
+        assert hot.body["check"]["event"] == "unavailable"
+        assert hot.body["check"]["source"] == "rule"  # rule fired, so rule decides
+        assert later.body["check"]["source"] == "rule_fallback"
+        mail = wf.repo.outbox()[-1]
+>       assert mail["label"] == "Rule" and "AI scoring was unavailable" in mail["body"]
+E       AssertionError: assert ('AI' == 'Rule'
+E         
+E         - Rule
+E         + AI)
+
+tests/failure/test_failure_injection.py:41: AssertionError
+________________ test_tc22_bad_input_reaches_ai_layer_directly _________________
+
+make_workflow = <function make_workflow.<locals>.factory at 0x7f3f39642d40>
+settings = Settings(ai_enabled=True, scorer='seasonal', shadow_scorer=None, timeout_s=0.2, confidence_threshold=0.6, sensitivity_...:8765', db_path=':memory:', log_path='/tmp/pytest-of-hamzah/pytest-3/test_tc22_bad_input_reaches_ai0/smart_alerts.log')
+
+    def test_tc22_bad_input_reaches_ai_layer_directly(make_workflow, settings):
+        mock = MockScorer()
+        wf = make_workflow(scorer=mock)
+        stream = wf.repo.stream(STREAM)
+        for bad in (Reading(STREAM, NOW, float("nan")), Reading(STREAM, NOW, 999.0),
+                    {"value": 20}, Reading(STREAM, 5, 20.0)):
+>           outcome = wf.check.check(stream, 0, bad, rule_fired=False)  # type: ignore[arg-type]
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/failure/test_failure_injection.py:67: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/smart_alerts/services/anomaly_check.py:105: in check
+    result_id = self._store(stream, reading_id, reading, decision, ai_used, attempt, request_id)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smart_alerts/services/anomaly_check.py:217: in _store
+    return self.repo.insert_result(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <smart_alerts.data.repository.Repository object at 0x7f3f39975d30>
+row = {'reading_id': 0, 'stream_id': 1, 'reading_timestamp': 1768176000, 'value': nan, ...}
+
+    def insert_result(self, row: dict[str, Any]) -> int:
+        row = dict(row)
+        row["reasons"] = json.dumps(list(row.get("reasons", ())))
+        cols = ", ".join(row)
+        marks = ", ".join("?" for _ in row)
+        with self._tx() as cur:
+>           cur.execute(f"INSERT INTO anomaly_result ({cols}) VALUES ({marks})", tuple(row.values()))
+E           sqlite3.IntegrityError: NOT NULL constraint failed: anomaly_result.value
+
+src/smart_alerts/data/repository.py:182: IntegrityError
+__________________ test_tc24_sensitive_data_never_sent_to_ai ___________________
+
+make_workflow = <function make_workflow.<locals>.factory at 0x7f3f39897a60>
+settings = Settings(ai_enabled=True, scorer='seasonal', shadow_scorer=None, timeout_s=0.2, confidence_threshold=0.6, sensitivity_...:8765', db_path=':memory:', log_path='/tmp/pytest-of-hamzah/pytest-3/test_tc24_sensitive_data_never0/smart_alerts.log')
+
+    def test_tc24_sensitive_data_never_sent_to_ai(make_workflow, settings):
+        mock = MockScorer()
+        wf = make_workflow(scorer=mock)
+        post(wf, 21.0, private_key=SENSOR_KEY, owner="Ali Khan", phone="03001234567")
+        sent = mock.calls[0]
+        assert set(vars(sent)) == {"stream", "timestamp", "value", "history"}
+        flat = repr(sent)
+>       assert SENSOR_KEY not in flat and "Ali Khan" not in flat and "0300" not in flat
+E       AssertionError: assert ('sensor-key-abc123' not in 'ScoreReques...0, 16.594)))'
+E         
+E         'sensor-key-abc123' is contained here:
+E           , 16.594))) and 'Ali Khan' not in 'ScoreReques...0, 16.594)))'
+E         
+E         'Ali Khan' is contained here:
+E           , 16.594))) and '0300' not in 'ScoreReques...0, 16.594)))'
+E         
+E         '0300' is contained here:
+E           ), (1767930300, 14.961), (1767931200, 14.973), (1767932100, 15.188), (1767933000, 15.494), (1767933900, 15.716), (1767934800, 15.773), (1767935700, 15.754), (1767936600, 15.834), (1767937500, 16.115), (1767938400, 16.527), (1767939300, 16.897), (1767940200, 17.103), (1767941100, 17.187), (1767942000, 17.315), (1767942900, 17.624), (1767943800, 18.094), (1767944700, 18.565), (1767945600, 18.885), (1767946500, 19.046), (1767947400, 19.191), (1767948300, 19.483), (1767949200, 19.951), (1767950100, 20.464), (1767951000, 20.849), (1767951900, 21.051), (1767952800, 21.17...
+E         
+E         ...Full output truncated, use '-vv' to show)
+
+tests/failure/test_failure_injection.py:89: AssertionError
+________________ test_tc33_no_secrets_in_repository_or_history _________________
+
+    def test_tc33_no_secrets_in_repository_or_history():
+        files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout
+        history = subprocess.run(
+            ["git", "log", "-p", "--all"], cwd=ROOT, capture_output=True, text=True
+        ).stdout
+        texts = [history] + [
+            (ROOT / f).read_text(errors="ignore") for f in files.split() if (ROOT / f).suffix != ".docx"
+        ]
+        hits = [p.pattern for p in SECRET_PATTERNS for t in texts if p.search(t)]
+>       assert hits == []
+E       assert ['(?i)(api[_-...{16,}[\'\\"]'] == []
+E         
+E         Left contains 2 more items, first extra item: '(?i)(api[_-]?key|secret|password|token)\\s*[:=]\\s*[\'\\"][A-Za-z0-9/+_\\-]{16,}[\'\\"]'
+E         Use -v to get more diff
+
+tests/nonfunctional/test_nonfunctional.py:66: AssertionError
+=========================== short test summary info ============================
+FAILED tests/ai/test_ai_behaviour.py::test_normal_values_not_flagged_at_any_hour[18]
+FAILED tests/failure/test_failure_injection.py::test_tc20_model_service_unavailable
+FAILED tests/failure/test_failure_injection.py::test_tc22_bad_input_reaches_ai_layer_directly
+FAILED tests/failure/test_failure_injection.py::test_tc24_sensitive_data_never_sent_to_ai
+FAILED tests/nonfunctional/test_nonfunctional.py::test_tc33_no_secrets_in_repository_or_history
+======================== 5 failed, 89 passed in 35.24s =========================

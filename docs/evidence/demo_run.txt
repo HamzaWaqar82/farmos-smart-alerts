@@ -1,0 +1,198 @@
+Scoring service: http://127.0.0.1:39933 (provider=http, shadow=iforest)
+History: 1064 readings over 11 days; reading time 02:00 UTC
+
+=== 1. Normal night reading 15.9 C -> HTTP 201 ===
+{
+  "stored": 1,
+  "reading_id": 1065,
+  "check": {
+    "result_id": 1,
+    "status": "ok",
+    "source": "ai",
+    "event": "scored",
+    "flag": "normal",
+    "confidence": 0.6644,
+    "model_version": "seasonal-1.0-k4:greenhouse_temp@1768182300",
+    "label": "AI"
+  }
+}
+
+=== 2. Night-time high 27.5 C (inside the 5-35 C rule, abnormal for 02:00) -> HTTP 201 ===
+{
+  "stored": 1,
+  "reading_id": 1066,
+  "check": {
+    "result_id": 3,
+    "status": "alert",
+    "source": "ai",
+    "event": "scored",
+    "flag": "unusual",
+    "confidence": 1.0,
+    "model_version": "seasonal-1.0-k4:greenhouse_temp@1768182300",
+    "label": "AI"
+  }
+}
+
+=== 3. Invalid payload (text instead of a number) -> HTTP 400 ===
+{
+  "error": "'greenhouse_temp' must be a number, got text",
+  "field": "greenhouse_temp"
+}
+
+--- scoring service stopped (failure injection) ---
+
+=== 4. Normal 15.6 C with the AI service down -> HTTP 201 ===
+{
+  "stored": 1,
+  "reading_id": 1067,
+  "check": {
+    "result_id": 5,
+    "status": "ok",
+    "source": "rule_fallback",
+    "event": "unavailable",
+    "flag": "not_scored",
+    "confidence": null,
+    "model_version": null,
+    "label": "Rule"
+  }
+}
+
+=== 5. 38.4 C with the AI service down (fixed rule breached) -> HTTP 201 ===
+{
+  "stored": 1,
+  "reading_id": 1068,
+  "check": {
+    "result_id": 6,
+    "status": "alert",
+    "source": "rule",
+    "event": "unavailable",
+    "flag": "not_scored",
+    "confidence": null,
+    "model_version": null,
+    "label": "Rule"
+  }
+}
+
+=== 6. Reviewer (farm_worker) confirms the AI alert ===
+{
+  "feedback_id": 1,
+  "status": "accepted",
+  "log_id": 1
+}
+
+=== Outbox (alert e-mails) ===
+[
+  {
+    "label": "AI",
+    "subject": "[AI] greenhouse_alerts notification for data stream: greenhouse_temp",
+    "body": "Unusual reading (AI) on greenhouse_temp: 27.5. Confidence 100%. Reasons: +40.1 sigma from normal for 02:00 (expected about 15.07, got 27.50); readings much noisier than usual for 02:00. Model seasonal-1.0-k4:greenhouse_temp@1768182300. Review: /review/3"
+  },
+  {
+    "label": "Rule",
+    "subject": "[Rule] greenhouse_alerts notification for data stream: greenhouse_temp",
+    "body": "Data stream: greenhouse_temp Actual value: 38.4. The value is greater than 35. Note: AI scoring was unavailable; the standard rule was used."
+  }
+]
+
+=== anomaly_result rows (newest first, shadow rows hidden) ===
+[
+  {
+    "id": 6,
+    "value": 38.4,
+    "flag": "not_scored",
+    "confidence": null,
+    "source": "rule",
+    "status": "alert",
+    "model_version": null,
+    "latency_ms": 0.48,
+    "review_status": "none"
+  },
+  {
+    "id": 5,
+    "value": 15.6,
+    "flag": "not_scored",
+    "confidence": null,
+    "source": "rule_fallback",
+    "status": "ok",
+    "model_version": null,
+    "latency_ms": 0.583,
+    "review_status": "none"
+  },
+  {
+    "id": 3,
+    "value": 27.5,
+    "flag": "unusual",
+    "confidence": 1.0,
+    "source": "ai",
+    "status": "alert",
+    "model_version": "seasonal-1.0-k4:greenhouse_temp@1768182300",
+    "latency_ms": 1.691,
+    "review_status": "accepted"
+  },
+  {
+    "id": 1,
+    "value": 15.9,
+    "flag": "normal",
+    "confidence": 0.6644,
+    "source": "ai",
+    "status": "ok",
+    "model_version": "seasonal-1.0-k4:greenhouse_temp@1768182300",
+    "latency_ms": 10.815,
+    "review_status": "none"
+  }
+]
+
+=== review_feedback ===
+[
+  {
+    "id": 1,
+    "anomaly_result_id": 3,
+    "uid": 2,
+    "action": "accept",
+    "corrected_flag": null,
+    "note": "Heater thermostat stuck on",
+    "log_id": 1,
+    "created": 1768183200
+  }
+]
+
+=== scoring_event_log ===
+[
+  {
+    "event": "unavailable",
+    "model_version": null,
+    "latency_ms": 0.48,
+    "message": "scoring service unreachable: [Errno 111] Connection refused"
+  },
+  {
+    "event": "unavailable",
+    "model_version": null,
+    "latency_ms": 0.583,
+    "message": "scoring service unreachable: [Errno 111] Connection refused"
+  },
+  {
+    "event": "scored",
+    "model_version": "seasonal-1.0-k4:greenhouse_temp@1768182300",
+    "latency_ms": 1.691,
+    "message": "ok"
+  },
+  {
+    "event": "scored",
+    "model_version": "seasonal-1.0-k4:greenhouse_temp@1768182300",
+    "latency_ms": 10.815,
+    "message": "ok"
+  }
+]
+
+=== JSON log (logs/smart_alerts.log) ===
+{"time": "2026-12-15T21:55:15", "level": "INFO", "event": "ai_check", "request_id": "fab6ae98036b", "stream": "greenhouse_temp", "reading_timestamp": 1768183200, "outcome": "scored", "flag": "normal", "score": 2.6847, "confidence": 0.6644, "model_version": "seasonal-1.0-k4:greenhouse_temp@1768182300", "latency_ms": 10.815, "status": "ok", "source": "ai", "message": "ok"}
+{"time": "2026-12-15T21:55:16", "level": "INFO", "event": "model_trained", "stream": "greenhouse_temp", "model_version": "iforest-1.0-q0.99:greenhouse_temp@1768182300"}
+{"time": "2026-12-15T21:55:16", "level": "INFO", "event": "ai_check", "request_id": "ebbce41cd5fd", "stream": "greenhouse_temp", "reading_timestamp": 1768184100, "outcome": "scored", "flag": "unusual", "score": 40.1205, "confidence": 1.0, "model_version": "seasonal-1.0-k4:greenhouse_temp@1768182300", "latency_ms": 1.691, "status": "alert", "source": "ai", "message": "ok"}
+{"time": "2026-12-15T21:55:16", "level": "INFO", "event": "alert_delivered", "notification": "greenhouse_alerts", "label": "AI"}
+{"time": "2026-12-15T21:55:16", "level": "INFO", "event": "validation_failed", "stream": "greenhouse_temp", "error": "'greenhouse_temp' must be a number, got text"}
+{"time": "2026-12-15T21:55:16", "level": "INFO", "event": "ai_check", "request_id": "2cd072710801", "stream": "greenhouse_temp", "reading_timestamp": 1768185000, "outcome": "unavailable", "flag": "not_scored", "score": null, "confidence": null, "model_version": null, "latency_ms": 0.583, "status": "ok", "source": "rule_fallback", "message": "scoring service unreachable: [Errno 111] Connection refused"}
+{"time": "2026-12-15T21:55:16", "level": "INFO", "event": "ai_check", "request_id": "508ef3cfc1cb", "stream": "greenhouse_temp", "reading_timestamp": 1768185900, "outcome": "unavailable", "flag": "not_scored", "score": null, "confidence": null, "model_version": null, "latency_ms": 0.48, "status": "alert", "source": "rule", "message": "scoring service unreachable: [Errno 111] Connection refused"}
+{"time": "2026-12-15T21:55:16", "level": "INFO", "event": "alert_delivered", "notification": "greenhouse_alerts", "label": "Rule"}
+{"time": "2026-12-15T21:55:16", "level": "INFO", "event": "review_saved", "result_id": 3, "uid": 2, "action": "accept"}
+
+Secrets present in log: False

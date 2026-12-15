@@ -214,13 +214,13 @@ class AnomalyCheck:
             raw = future.result(timeout=self.settings.timeout_s)
         except FutureTimeout:
             future.cancel()
-            elapsed = (time.perf_counter() - started) * 1000
+            elapsed = round((time.perf_counter() - started) * 1000, 3)
             return _AiAttempt(None, "timeout", f"no answer in {self.settings.timeout_s}s", elapsed)
         except ScorerError as exc:
-            elapsed = (time.perf_counter() - started) * 1000
+            elapsed = round((time.perf_counter() - started) * 1000, 3)
             return _AiAttempt(None, exc.event, str(exc), elapsed)
         except Exception as exc:  # noqa: BLE001 - any adapter crash must not reach the user
-            elapsed = (time.perf_counter() - started) * 1000
+            elapsed = round((time.perf_counter() - started) * 1000, 3)
             return _AiAttempt(None, "error", f"{type(exc).__name__}: {exc}", elapsed)
         elapsed = round((time.perf_counter() - started) * 1000, 3)
         try:
