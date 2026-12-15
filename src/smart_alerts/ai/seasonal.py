@@ -73,6 +73,20 @@ def _per_hour_median(hours: np.ndarray, values: np.ndarray, default: float) -> n
     return out
 
 
+def _local_spread(ts: np.ndarray, vals: np.ndarray, now: int, value: float) -> float:
+    """Spread of the last LOCAL_WINDOW readings, or NaN if they are not recent.
+
+    Only readings inside the expected time span of the window are used, so a
+    sensor that was offline does not look "noisy" when it comes back (D-01).
+    """
+    if ts.size < LOCAL_WINDOW:
+        return float("nan")
+    interval = float(np.median(np.diff(ts[-50:])))
+    recent = ts >= now - 1.5 * LOCAL_WINDOW * interval
+    window = np.append(vals[recent][-(LOCAL_WINDOW - 1) :], value)
+    return float(np.std(window)) if window.size >= LOCAL_WINDOW else float("nan")
+
+
 class SeasonalBaselineScorer(Scorer):
     """Explainable per-stream seasonal baseline (Assignment 1 detector C)."""
 
@@ -134,8 +148,7 @@ class SeasonalBaselineScorer(Scorer):
         expected = self._level(model, ts, vals, request.timestamp) + model.profile[hour]
         z = (request.value - expected) / model.spread
 
-        window = np.append(vals[-(LOCAL_WINDOW - 1) :], request.value)
-        local = float(np.std(window)) if window.size >= LOCAL_WINDOW else float("nan")
+        local = _local_spread(ts, vals, request.timestamp, request.value)
         usual = float(model.local_sd[hour])
         s_flat = s_noise = 0.0
         if usual > TINY and not np.isnan(local):
