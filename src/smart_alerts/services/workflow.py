@@ -33,7 +33,7 @@ ADMIN_ROLES = frozenset({"farm_manager"})
 REVIEW_ACTIONS = ("accept", "edit", "reject")
 
 
-class AccessDenied(PermissionError):
+class AccessDeniedError(PermissionError):
     """The user's role does not allow this action."""
 
 
@@ -178,11 +178,18 @@ class AlertWorkflow:
         if user is None or user["role"] not in roles:
             log_event(self.logger, "access_denied", uid=uid, action=action)
             self.repo.log_event(
-                {"event": "access_denied", "message": f"uid {uid} tried {action}",
-                 "created": int(self.clock())}
+                {
+                    "event": "access_denied",
+                    "message": f"uid {uid} tried {action}",
+                    "created": int(self.clock()),
+                }
             )
-            raise AccessDenied(f"user {uid} may not {action}")
+            raise AccessDeniedError(f"user {uid} may not {action}")
         return user
+
+    def require_reviewer(self, uid: int, action: str) -> None:
+        """Raise ``AccessDeniedError`` unless the user may review AI results."""
+        self._require(uid, REVIEW_ROLES, action)
 
     def review(
         self,

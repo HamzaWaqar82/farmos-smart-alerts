@@ -63,8 +63,12 @@ def test_tc22_bad_input_reaches_ai_layer_directly(make_workflow, settings):
     mock = MockScorer()
     wf = make_workflow(scorer=mock)
     stream = wf.repo.stream(STREAM)
-    for bad in (Reading(STREAM, NOW, float("nan")), Reading(STREAM, NOW, 999.0),
-                {"value": 20}, Reading(STREAM, 5, 20.0)):
+    for bad in (
+        Reading(STREAM, NOW, float("nan")),
+        Reading(STREAM, NOW, 999.0),
+        {"value": 20},
+        Reading(STREAM, 5, 20.0),
+    ):
         outcome = wf.check.check(stream, 0, bad, rule_fired=False)  # type: ignore[arg-type]
         assert outcome.event == "invalid_input"
     assert mock.calls == []

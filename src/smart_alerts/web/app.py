@@ -10,7 +10,7 @@ from typing import Any
 
 from flask import Flask, abort, jsonify, redirect, render_template_string, request
 
-from smart_alerts.services.workflow import AccessDenied, AlertWorkflow
+from smart_alerts.services.workflow import AccessDeniedError, AlertWorkflow
 
 BASE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -50,42 +50,37 @@ QUEUE_PAGE = """<h1>Review Queue ({{ rows|length }})</h1><table><tr><th>ID</th><
 <button name="action" value="reject">Dismiss</button></form></td></tr>{% endfor %}</table>"""
 
 
-def create_app(workflow: AlertWorkflow) -> Flask:
-    """Build the Flask app around an existing workflow object."""
-    app = Flask(__name__)
-    app.config["MAX_CONTENT_LENGTH"] = 16_384
+def _uid() -> int:
+    try:
+        return int(request.args.get("uid", "0"))
+    except ValueError:
+        return 0
 
-    def uid() -> int:
-        try:
-            return int(request.args.get("uid", "0"))
-        except ValueError:
-            return 0
 
-    def page(title: str, body: str) -> str:
-        return render_template_string(BASE, title=title, body=body, uid=uid())
+def _page(title: str, body: str) -> str:
+    return render_template_string(BASE, title=title, body=body, uid=_uid())
 
-    @app.errorhandler(AccessDenied)
-    def denied(exc: AccessDenied) -> tuple[Any, int]:
-        return jsonify({"error": "access denied"}), 403
 
+def _register_api(app: Flask, workflow: AlertWorkflow) -> None:
     @app.post("/api/data_stream/<name>/data")
     def post_data(name: str) -> tuple[Any, int]:
-        payload = request.get_json(silent=True)
         result = workflow.post_reading(
             name,
-            payload,
+            request.get_json(silent=True),
             request.headers.get("X-Private-Key"),
             raw_size=request.content_length,
         )
         return jsonify(result.body), result.status_code
 
+
+def _register_pages(app: Flask, workflow: AlertWorkflow) -> None:
     @app.get("/")
     def index() -> str:
         items = "".join(
-            f'<li><a href="/data_stream/{s.name}?uid={uid()}">{s.name}</a></li>'
+            f'<li><a href="/data_stream/{s.name}?uid={_uid()}">{s.name}</a></li>'
             for s in workflow.repo.streams()
         )
-        return page("Streams", f"<h1>Data streams</h1><ul>{items}</ul>")
+        return _page("Streams", f"<h1>Data streams</h1><ul>{items}</ul>")
 
     @app.get("/data_stream/<name>")
     def stream_page(name: str) -> str:
@@ -94,41 +89,45 @@ def create_app(workflow: AlertWorkflow) -> Flask:
             abort(404)
         rows = workflow.repo.results_for_stream(stream.id, limit=50)
         fallback = bool(rows) and rows[0]["source"] == "rule_fallback"
-        body = render_template_string(STREAM_PAGE, s=stream, rows=rows, fallback=fallback)
-        return page(name, body)
+        return _page(
+            name, render_template_string(STREAM_PAGE, s=stream, rows=rows, fallback=fallback)
+        )
 
+
+def _register_review(app: Flask, workflow: AlertWorkflow) -> None:
     @app.get("/review-queue")
     def queue() -> str:
-        workflow._require(uid(), frozenset({"farm_manager", "farm_worker"}), "open review queue")
-        body = render_template_string(QUEUE_PAGE, rows=workflow.repo.review_queue(), uid=uid())
-        return page("Review Queue", body)
+        workflow.require_reviewer(_uid(), "open review queue")
+        body = render_template_string(QUEUE_PAGE, rows=workflow.repo.review_queue(), uid=_uid())
+        return _page("Review Queue", body)
 
     @app.post("/review/<int:result_id>")
     def review(result_id: int) -> Any:
-        action = request.form.get("action") or (request.get_json(silent=True) or {}).get("action")
-        if action == "regenerate":
-            outcome = workflow.regenerate(result_id, uid())
-            return jsonify({"new_result_id": outcome.result_id, "event": outcome.event})
         data = request.get_json(silent=True) or {}
+        action = request.form.get("action") or data.get("action")
+        if action == "regenerate":
+            outcome = workflow.regenerate(result_id, _uid())
+            return jsonify({"new_result_id": outcome.result_id, "event": outcome.event})
         saved = workflow.review(
             result_id,
-            uid(),
+            _uid(),
             str(action),
             corrected_flag=data.get("corrected_flag") or request.form.get("corrected_flag"),
             note=data.get("note") or request.form.get("note", ""),
         )
         if request.form:
-            return redirect(f"/review-queue?uid={uid()}")
+            return redirect(f"/review-queue?uid={_uid()}")
         return jsonify(saved)
 
+
+def _register_admin(app: Flask, workflow: AlertWorkflow) -> None:
     @app.get("/model-status")
     def model_status() -> str:
-        events = workflow.view_logs(uid())
-        models = workflow.repo.model_versions()
-        rows = "".join(
+        events = workflow.view_logs(_uid())
+        models = "".join(
             f"<tr><td>{m['stream_id']}</td><td>{m['algorithm']}</td><td>{m['version']}</td>"
             f"<td>{m['status']}</td></tr>"
-            for m in models
+            for m in workflow.repo.model_versions()
         )
         recent = "".join(
             f"<tr><td>{e['created']}</td><td>{e['event']}</td><td>{e['latency_ms']}</td>"
@@ -137,9 +136,23 @@ def create_app(workflow: AlertWorkflow) -> Flask:
         )
         body = (
             "<h1>Model Status</h1><table><tr><th>Stream</th><th>Algorithm</th><th>Version</th>"
-            f"<th>Status</th></tr>{rows}</table><h2>Recent scoring events</h2><table>"
+            f"<th>Status</th></tr>{models}</table><h2>Recent scoring events</h2><table>"
             f"<tr><th>Time</th><th>Event</th><th>ms</th><th>Message</th></tr>{recent}</table>"
         )
-        return page("Model Status", body)
+        return _page("Model Status", body)
 
+
+def create_app(workflow: AlertWorkflow) -> Flask:
+    """Build the Flask app around an existing workflow object."""
+    app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = 16_384
+
+    @app.errorhandler(AccessDeniedError)
+    def denied(exc: AccessDeniedError) -> tuple[Any, int]:
+        return jsonify({"error": "access denied"}), 403
+
+    _register_api(app, workflow)
+    _register_pages(app, workflow)
+    _register_review(app, workflow)
+    _register_admin(app, workflow)
     return app

@@ -16,10 +16,10 @@ from dataclasses import dataclass
 
 from smart_alerts.ai.features import SECONDS_PER_DAY
 from smart_alerts.ai.interface import (
-    NotEnoughData,
+    NotEnoughDataError,
     Scorer,
-    ScorerError,
     ScoreRequest,
+    ScorerError,
     ScoreResult,
 )
 from smart_alerts.config.settings import Settings
@@ -32,7 +32,7 @@ from smart_alerts.rules.decision import (
     in_warm_up,
     missing_ratio,
 )
-from smart_alerts.rules.output_rules import OutputRuleViolation, check_output
+from smart_alerts.rules.output_rules import OutputRuleViolationError, check_output
 from smart_alerts.rules.validation import Reading, StreamSpec, ValidationError, revalidate
 from smart_alerts.services.logging_setup import log_event
 
@@ -156,8 +156,13 @@ class AnomalyCheck:
             }
         )
         log_event(
-            self.logger, "ai_check", request_id=request_id, stream=stream.name,
-            outcome="invalid_input", status=decision.status, source=decision.source,
+            self.logger,
+            "ai_check",
+            request_id=request_id,
+            stream=stream.name,
+            outcome="invalid_input",
+            status=decision.status,
+            source=decision.source,
             message=message,
         )
         return CheckOutcome(decision, 0, "invalid_input", None, request_id)
@@ -186,7 +191,7 @@ class AnomalyCheck:
     def _train(self, scorer: Scorer, stream: StreamRow, history: list[tuple[int, float]]) -> None:
         try:
             version = scorer.fit(stream.name, history)
-        except (NotEnoughData, NotImplementedError):
+        except (NotEnoughDataError, NotImplementedError):
             return
         self.repo.add_model_version(
             {
@@ -220,7 +225,7 @@ class AnomalyCheck:
         elapsed = round((time.perf_counter() - started) * 1000, 3)
         try:
             result = check_output(raw)
-        except OutputRuleViolation as exc:
+        except OutputRuleViolationError as exc:
             return _AiAttempt(None, "rule_violation", str(exc), elapsed, violation=True)
         return _AiAttempt(result, "scored", "ok", elapsed)
 
@@ -280,6 +285,12 @@ class AnomalyCheck:
             return
         shadow_decision = Decision(STATUS_OK, SOURCE_RULE, False, "shadow (BR-4)")
         self._store(
-            stream, reading_id, reading, shadow_decision, attempt.result, attempt, request_id,
+            stream,
+            reading_id,
+            reading,
+            shadow_decision,
+            attempt.result,
+            attempt,
+            request_id,
             shadow=True,
         )

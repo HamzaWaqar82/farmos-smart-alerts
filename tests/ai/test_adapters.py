@@ -10,8 +10,8 @@ from smart_alerts.ai.factory import build_scorer
 from smart_alerts.ai.http_scorer import HttpScorer, parse_result
 from smart_alerts.ai.iforest import IsolationForestScorer
 from smart_alerts.ai.interface import (
-    MalformedResponse,
-    NotEnoughData,
+    MalformedResponseError,
+    NotEnoughDataError,
     ScoreRequest,
     ScoreResult,
 )
@@ -30,7 +30,9 @@ def _request(value=None, ts=NOW):
     return ScoreRequest(STREAM, ts, value, tuple(p for p in HISTORY if p[0] >= ts - 3 * 86_400))
 
 
-@pytest.mark.parametrize("scorer", [SeasonalBaselineScorer(), IsolationForestScorer(), MockScorer()])
+@pytest.mark.parametrize(
+    "scorer", [SeasonalBaselineScorer(), IsolationForestScorer(), MockScorer()]
+)
 def test_tc09_adapter_returns_standard_result(scorer):
     if not isinstance(scorer, MockScorer):
         scorer.fit(STREAM, HISTORY)
@@ -60,20 +62,44 @@ def test_tc10_provider_swapped_by_configuration_only(make_workflow, settings):
 
 @pytest.mark.parametrize(
     "payload",
-    [[], "x", {}, {"flag": "unusual"}, {"flag": "odd", "score": 1, "cutoff": 1, "confidence": 1,
-                                         "reasons": [], "model_version": "v"},
-     {"flag": "unusual", "score": "high", "cutoff": 1, "confidence": 1, "reasons": [],
-      "model_version": "v"},
-     {"flag": "unusual", "score": 1, "cutoff": 1, "confidence": 1, "reasons": "r",
-      "model_version": "v"}],
+    [
+        [],
+        "x",
+        {},
+        {"flag": "unusual"},
+        {
+            "flag": "odd",
+            "score": 1,
+            "cutoff": 1,
+            "confidence": 1,
+            "reasons": [],
+            "model_version": "v",
+        },
+        {
+            "flag": "unusual",
+            "score": "high",
+            "cutoff": 1,
+            "confidence": 1,
+            "reasons": [],
+            "model_version": "v",
+        },
+        {
+            "flag": "unusual",
+            "score": 1,
+            "cutoff": 1,
+            "confidence": 1,
+            "reasons": "r",
+            "model_version": "v",
+        },
+    ],
 )
 def test_tc11_malformed_response_raises_handled_error(payload):
-    with pytest.raises(MalformedResponse):
+    with pytest.raises(MalformedResponseError):
         parse_result(payload, 1.0)
 
 
 def test_tc11_malformed_response_uses_fallback_without_crash(make_workflow):
-    wf = make_workflow(scorer=MockScorer(error=MalformedResponse("invalid JSON")))
+    wf = make_workflow(scorer=MockScorer(error=MalformedResponseError("invalid JSON")))
     res = post(wf, 21.0)
     assert res.status_code == 201
     assert res.body["check"]["source"] == "rule_fallback"
@@ -112,11 +138,11 @@ def test_tc14_timeout_triggers_fallback(make_workflow, settings):
 
 
 def test_seasonal_needs_history():
-    with pytest.raises(NotEnoughData):
+    with pytest.raises(NotEnoughDataError):
         SeasonalBaselineScorer().fit(STREAM, HISTORY[:10])
-    with pytest.raises(NotEnoughData):
+    with pytest.raises(NotEnoughDataError):
         IsolationForestScorer().fit(STREAM, HISTORY[:50])
-    with pytest.raises(NotEnoughData):
+    with pytest.raises(NotEnoughDataError):
         NullScorer().score(_request())
 
 
@@ -145,7 +171,9 @@ def test_service_rejects_bad_body():
     server = start_service(SeasonalBaselineScorer(), API_KEY)
     try:
         req = urllib.request.Request(
-            f"http://127.0.0.1:{server.server_port}/score", data=b"{}", method="POST",
+            f"http://127.0.0.1:{server.server_port}/score",
+            data=b"{}",
+            method="POST",
             headers={"X-Api-Key": API_KEY},
         )
         with pytest.raises(urllib.error.HTTPError) as err:

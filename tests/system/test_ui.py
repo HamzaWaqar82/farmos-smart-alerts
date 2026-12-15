@@ -2,7 +2,7 @@
 
 import pytest
 
-from smart_alerts.ai.interface import ScorerUnavailable
+from smart_alerts.ai.interface import ScorerUnavailableError
 from smart_alerts.ai.mock_scorer import MockScorer
 from smart_alerts.web.app import create_app
 from tests.conftest import MANAGER, NOW, SENSOR_KEY, STREAM, VIEWER, WORKER, result
@@ -46,7 +46,7 @@ def test_tc35_ai_and_rule_results_labelled(client_for):
 
 
 def test_tc36_fallback_state_shown(client_for):
-    _, client = client_for(scorer=MockScorer(error=ScorerUnavailable("service stopped")))
+    _, client = client_for(scorer=MockScorer(error=ScorerUnavailableError("service stopped")))
     assert _post(client, 21.0).status_code == 201
     page = client.get(f"/data_stream/{STREAM}").get_data(as_text=True)
     assert "AI scoring is unavailable" in page and "Fixed rules are still checking" in page
@@ -59,8 +59,10 @@ def test_tc37_accept_edit_reject_regenerate(client_for):
     assert "Review Queue (4)" in queue
     r = client.post(f"/review/{ids[0]}?uid={WORKER}", json={"action": "accept"})
     assert r.get_json()["status"] == "accepted" and r.get_json()["log_id"]
-    r = client.post(f"/review/{ids[1]}?uid={WORKER}",
-                    json={"action": "edit", "corrected_flag": "normal", "note": "gate open"})
+    r = client.post(
+        f"/review/{ids[1]}?uid={WORKER}",
+        json={"action": "edit", "corrected_flag": "normal", "note": "gate open"},
+    )
     assert r.get_json()["status"] == "corrected"
     r = client.post(f"/review/{ids[2]}?uid={WORKER}", data={"action": "reject"})
     assert r.status_code == 302
@@ -78,6 +80,7 @@ def test_viewer_cannot_open_model_status_or_queue(client_for):
     assert client.get(f"/model-status?uid={MANAGER}").status_code == 200
     assert client.get("/data_stream/unknown").status_code == 404
     assert "greenhouse_temp" in client.get("/").get_data(as_text=True)
-    bad = client.post(f"/api/data_stream/{STREAM}/data", data="not json",
-                      headers={"X-Private-Key": SENSOR_KEY})
+    bad = client.post(
+        f"/api/data_stream/{STREAM}/data", data="not json", headers={"X-Private-Key": SENSOR_KEY}
+    )
     assert bad.status_code == 400

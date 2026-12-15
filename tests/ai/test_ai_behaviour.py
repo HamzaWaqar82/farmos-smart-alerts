@@ -23,7 +23,9 @@ def _req(value, ts=NOW, history=None):
 def test_tc26_consistency_across_repeated_runs():
     model = _model()
     for value in (expected_value(NOW), expected_value(NOW) + 6):
-        outs = {(r.flag, r.score, r.confidence) for r in (model.score(_req(value)) for _ in range(10))}
+        outs = {
+            (r.flag, r.score, r.confidence) for r in (model.score(_req(value)) for _ in range(10))
+        }
         assert len(outs) == 1  # number of different outputs recorded: 1
 
 

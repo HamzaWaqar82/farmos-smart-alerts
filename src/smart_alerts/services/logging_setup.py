@@ -14,7 +14,15 @@ from pathlib import Path
 from typing import Any
 
 LOGGER_NAME = "smart_alerts"
-SENSITIVE_KEYS = ("private_key", "api_key", "apikey", "password", "token", "authorization", "secret")
+SENSITIVE_KEYS = (
+    "private_key",
+    "api_key",
+    "apikey",
+    "password",
+    "token",
+    "authorization",
+    "secret",
+)
 _PATTERN = re.compile(
     r"(?i)(" + "|".join(SENSITIVE_KEYS) + r")([\"']?\s*[:=]\s*[\"']?)([^\s\"',&}]+)"
 )

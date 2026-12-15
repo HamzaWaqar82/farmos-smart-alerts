@@ -46,8 +46,10 @@ def test_tc03_wrong_type_never_raises_to_user(make_workflow):
     assert res.status_code == 400 and "number" in res.body["error"]
 
 
-@pytest.mark.parametrize(("value", "ok"), [(-40.0, True), (70.0, True), (-40.01, False),
-                                           (70.01, False), (float("nan"), False)])
+@pytest.mark.parametrize(
+    ("value", "ok"),
+    [(-40.0, True), (70.0, True), (-40.01, False), (70.01, False), (float("nan"), False)],
+)
 def test_tc04_range_boundaries(value, ok):
     if ok:
         assert validate_payload({STREAM: value}, SPEC, now=NOW).value == value

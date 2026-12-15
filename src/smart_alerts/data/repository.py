@@ -105,6 +105,14 @@ class Repository:
             finally:
                 cur.close()
 
+    def _insert(self, table: str, row: dict[str, Any]) -> int:
+        """INSERT one row given as {column: value}; column names come from code only."""
+        cols = ", ".join(row)
+        marks = ", ".join("?" for _ in row)
+        with self._tx() as cur:
+            cur.execute(f"INSERT INTO {table} ({cols}) VALUES ({marks})", tuple(row.values()))
+            return int(cur.lastrowid or 0)
+
     def _all(self, sql: str, args: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
         with self._tx() as cur:
             return [dict(r) for r in cur.execute(sql, args).fetchall()]
@@ -176,11 +184,7 @@ class Repository:
     def insert_result(self, row: dict[str, Any]) -> int:
         row = dict(row)
         row["reasons"] = json.dumps(list(row.get("reasons", ())))
-        cols = ", ".join(row)
-        marks = ", ".join("?" for _ in row)
-        with self._tx() as cur:
-            cur.execute(f"INSERT INTO anomaly_result ({cols}) VALUES ({marks})", tuple(row.values()))
-            return int(cur.lastrowid or 0)
+        return self._insert("anomaly_result", row)
 
     def result(self, result_id: int) -> dict[str, Any] | None:
         rows = self._all("SELECT * FROM anomaly_result WHERE id = ?", (result_id,))
@@ -216,11 +220,7 @@ class Repository:
 
     # --- feedback, logs, outbox, models -------------------------------------
     def insert_feedback(self, row: dict[str, Any]) -> int:
-        cols = ", ".join(row)
-        marks = ", ".join("?" for _ in row)
-        with self._tx() as cur:
-            cur.execute(f"INSERT INTO review_feedback ({cols}) VALUES ({marks})", tuple(row.values()))
-            return int(cur.lastrowid or 0)
+        return self._insert("review_feedback", row)
 
     def feedback(self) -> list[dict[str, Any]]:
         return self._all("SELECT * FROM review_feedback ORDER BY id")
@@ -234,19 +234,13 @@ class Repository:
             return int(cur.lastrowid or 0)
 
     def log_event(self, row: dict[str, Any]) -> None:
-        cols = ", ".join(row)
-        marks = ", ".join("?" for _ in row)
-        with self._tx() as cur:
-            cur.execute(f"INSERT INTO scoring_event_log ({cols}) VALUES ({marks})", tuple(row.values()))
+        self._insert("scoring_event_log", row)
 
     def events(self, limit: int = 200) -> list[dict[str, Any]]:
         return self._all("SELECT * FROM scoring_event_log ORDER BY id DESC LIMIT ?", (limit,))
 
     def add_outbox(self, row: dict[str, Any]) -> None:
-        cols = ", ".join(row)
-        marks = ", ".join("?" for _ in row)
-        with self._tx() as cur:
-            cur.execute(f"INSERT INTO outbox ({cols}) VALUES ({marks})", tuple(row.values()))
+        self._insert("outbox", row)
 
     def outbox(self) -> list[dict[str, Any]]:
         return self._all("SELECT * FROM outbox ORDER BY id")
@@ -258,9 +252,7 @@ class Repository:
                 "AND algorithm = ? AND status = 'active'",
                 (row["stream_id"], row["algorithm"]),
             )
-            cols = ", ".join(row)
-            marks = ", ".join("?" for _ in row)
-            cur.execute(f"INSERT INTO model_version ({cols}) VALUES ({marks})", tuple(row.values()))
+        self._insert("model_version", row)
 
     def model_versions(self) -> list[dict[str, Any]]:
         return self._all("SELECT * FROM model_version ORDER BY id")

@@ -9,9 +9,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from smart_alerts.ai.interface import ScorerUnavailable
+from smart_alerts.ai.interface import ScorerUnavailableError
 from smart_alerts.ai.mock_scorer import MockScorer
-from smart_alerts.services.workflow import AccessDenied
+from smart_alerts.services.workflow import AccessDeniedError
 from tests.conftest import MANAGER, NOW, VIEWER, post, result
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,7 +33,9 @@ def test_tc31_response_time_target(make_workflow):
 
 @pytest.mark.parametrize("failing", [False, True])
 def test_tc32_concurrent_requests(make_workflow, failing):
-    scorer = MockScorer(error=ScorerUnavailable("down")) if failing else MockScorer(result(0.9))
+    scorer = (
+        MockScorer(error=ScorerUnavailableError("down")) if failing else MockScorer(result(0.9))
+    )
     wf = make_workflow(scorer=scorer)
     with ThreadPoolExecutor(max_workers=25) as pool:
         codes = list(pool.map(lambda i: post(wf, 21.0, ts=NOW + i).status_code, range(50)))
@@ -74,11 +76,11 @@ def test_tc33_no_secrets_in_repository_or_history():
 def test_tc34_access_control(make_workflow):
     wf = make_workflow(scorer=MockScorer(result=result(0.5)))
     rid = post(wf, 21.0).body["check"]["result_id"]
-    with pytest.raises(AccessDenied):
+    with pytest.raises(AccessDeniedError):
         wf.view_logs(VIEWER)
-    with pytest.raises(AccessDenied):
+    with pytest.raises(AccessDeniedError):
         wf.review(rid, VIEWER, "accept")
-    with pytest.raises(AccessDenied):
+    with pytest.raises(AccessDeniedError):
         wf.review(rid, 999, "accept")
     denied = [e for e in wf.repo.events() if e["event"] == "access_denied"]
     assert len(denied) == 3

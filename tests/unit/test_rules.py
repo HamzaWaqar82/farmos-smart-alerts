@@ -13,7 +13,7 @@ from smart_alerts.rules.decision import (
 )
 from smart_alerts.rules.notification import Notification, process_notifications
 from smart_alerts.rules.numeric_condition import NumericCondition, evaluate_all
-from smart_alerts.rules.output_rules import OutputRuleViolation, check_output
+from smart_alerts.rules.output_rules import OutputRuleViolationError, check_output
 from tests.conftest import NOW, post, result
 
 
@@ -72,7 +72,7 @@ def test_decision_table(rule, ai, shadow, failed, expected):
     ],
 )
 def test_output_rules_reject_inconsistent_answers(bad):
-    with pytest.raises(OutputRuleViolation):
+    with pytest.raises(OutputRuleViolationError):
         check_output(bad)
 
 

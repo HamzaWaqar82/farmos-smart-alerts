@@ -3,7 +3,6 @@
 import json
 
 import pytest
-
 from evaluation.evaluate import DETECTORS, evaluate, write_outputs
 
 

@@ -13,8 +13,8 @@ import pytest
 from smart_alerts.ai.interface import FLAG_NORMAL, FLAG_UNUSUAL, Scorer, ScoreResult
 from smart_alerts.config.settings import Settings
 from smart_alerts.data.repository import Repository
-from smart_alerts.rules.numeric_condition import NumericCondition
 from smart_alerts.rules.notification import Notification
+from smart_alerts.rules.numeric_condition import NumericCondition
 from smart_alerts.services.logging_setup import configure_logging
 from smart_alerts.services.workflow import AlertWorkflow
 
@@ -33,7 +33,9 @@ def series(days: int = 11, interval: int = 900, start: int = START) -> list[tupl
     for i in range(int(days * DAY / interval)):
         t = start + i * interval
         hour = (t % DAY) / 3600
-        out.append((t, round(20 + 5 * math.sin(2 * math.pi * (hour - 9) / 24) + 0.2 * math.sin(i), 3)))
+        out.append(
+            (t, round(20 + 5 * math.sin(2 * math.pi * (hour - 9) / 24) + 0.2 * math.sin(i), 3))
+        )
     return out
 
 
@@ -107,6 +109,19 @@ def read_log(settings: Settings) -> str:
 
 
 __all__ = [
-    "API_KEY", "DAY", "FLAG_NORMAL", "MANAGER", "NOW", "SENSOR_KEY", "START", "STREAM",
-    "VIEWER", "WORKER", "expected_value", "post", "read_log", "result", "series",
+    "API_KEY",
+    "DAY",
+    "FLAG_NORMAL",
+    "MANAGER",
+    "NOW",
+    "SENSOR_KEY",
+    "START",
+    "STREAM",
+    "VIEWER",
+    "WORKER",
+    "expected_value",
+    "post",
+    "read_log",
+    "result",
+    "series",
 ]
