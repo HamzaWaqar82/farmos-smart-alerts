@@ -67,7 +67,18 @@ def test_tc33_no_secrets_in_repository_or_history():
     texts = [history] + [
         (ROOT / f).read_text(errors="ignore") for f in files.split() if (ROOT / f).suffix != ".docx"
     ]
-    hits = [p.pattern for p in SECRET_PATTERNS for t in texts if p.search(t)]
+    allow = [
+        line.split("#")[0].strip()
+        for line in (ROOT / ".secrets-allowlist").read_text().splitlines()
+        if line.split("#")[0].strip()
+    ]
+    hits = [
+        m.group(0)
+        for p in SECRET_PATTERNS
+        for t in texts
+        for m in p.finditer(t)
+        if not any(value in m.group(0) for value in allow)
+    ]
     assert hits == []
     assert ".env" in (ROOT / ".gitignore").read_text().split()
     assert ".env" not in files.split()

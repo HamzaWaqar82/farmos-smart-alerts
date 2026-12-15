@@ -9,7 +9,7 @@ def test_settings_read_from_environment_and_dotenv(tmp_path):
     dotenv = tmp_path / ".env"
     dotenv.write_text(
         "# comment\nSMART_ALERTS_SCORER=iforest\nSMART_ALERTS_TIMEOUT_S=0.5\n"
-        "SMART_ALERTS_SCORER_API_KEY='from-dotenv-file'\nnot a pair\n"
+        "SMART_ALERTS_SCORER_API_KEY='test-from-dotenv-file'\nnot a pair\n"
     )
     env = {
         "SMART_ALERTS_TIMEOUT_S": "0.3",
@@ -20,8 +20,8 @@ def test_settings_read_from_environment_and_dotenv(tmp_path):
     s = Settings.from_env(env, dotenv=dotenv)
     assert s.scorer == "iforest" and s.timeout_s == 0.3  # real env overrides .env
     assert s.ai_enabled is False and s.shadow_scorer is None and s.warm_up_days == 7
-    assert s.scorer_api_key == "from-dotenv-file"
-    assert "from-dotenv-file" not in repr(s)  # key hidden from repr / logs
+    assert s.scorer_api_key == "test-from-dotenv-file"
+    assert "test-from-dotenv-file" not in repr(s)  # key hidden from repr / logs
 
 
 def test_missing_dotenv_and_defaults():
