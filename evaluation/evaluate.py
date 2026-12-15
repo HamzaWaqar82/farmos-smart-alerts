@@ -175,12 +175,17 @@ def aggregate(per_stream: list[dict[str, Any]]) -> dict[str, float]:
 
 
 # ------------------------------------------------------------------- pipeline
-def tune(validation: list[Stream]) -> dict[str, float]:
-    """Pick k for C and the quantile for D on validation streams only."""
-    best_k, best_f1 = K_GRID[0], -1.0
+def tune(validation: list[Stream]) -> dict[str, Any]:
+    """Pick k for C and the quantile for D on validation streams only.
+
+    Rule: highest point F1 among settings with at most MAX_FALSE_PER_DAY false
+    alerts per stream-day (REQ-08). The whole grid is returned for the report.
+    """
+    table: dict[str, dict[str, Any]] = {}
+    best_k, best_f1 = K_GRID[-1], -1.0
     for k in K_GRID:
-        rows = [metrics(s, seasonal_scores(s, k)["flags"]) for s in validation]
-        agg = aggregate(rows)
+        agg = aggregate([metrics(s, seasonal_scores(s, k)["flags"]) for s in validation])
+        table[f"C k={k:g}"] = agg
         if agg["false_alerts_per_day"] <= MAX_FALSE_PER_DAY and agg["f1"] > best_f1:
             best_k, best_f1 = k, agg["f1"]
     forests = [forest_scores(s) for s in validation]
@@ -190,9 +195,10 @@ def tune(validation: list[Stream]) -> dict[str, float]:
             metrics(s, sc >= cut[q]) for s, (sc, cut, _) in zip(validation, forests, strict=True)
         ]
         agg = aggregate(rows)
+        table[f"D q={q:g}"] = agg
         if agg["false_alerts_per_day"] <= MAX_FALSE_PER_DAY and agg["f1"] > best_qf1:
             best_q, best_qf1 = q, agg["f1"]
-    return {"k": best_k, "quantile": best_q}
+    return {"k": best_k, "quantile": best_q, "table": table}
 
 
 def run_streams(streams: list[Stream], k: float, q: float) -> dict[str, Any]:
@@ -351,7 +357,8 @@ def evaluate(per_type: int = 15, seeds: tuple[int, ...] = TEST_SEEDS, val_per_ty
             "streams_per_type": per_type,
             "validation_streams_per_type": val_per_type,
             "sensor_types": list(SENSOR_TYPES),
-            "chosen": chosen,
+            "chosen": {"k": chosen["k"], "quantile": chosen["quantile"]},
+            "tuning_table": chosen["table"],
             "confidence_threshold": CONFIDENCE_THRESHOLD,
             "python": platform.python_version(),
             "numpy": np.__version__,
